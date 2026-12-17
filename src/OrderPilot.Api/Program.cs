@@ -41,7 +41,16 @@ builder.Services.AddScoped<ISystemStatusService, SystemStatusService>();
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();          // generates /openapi/v1.json
-builder.Services.AddProblemDetails();   // consistent JSON errors (RFC 7807)
+// Consistent JSON errors (RFC 7807). In Development we also return the real exception
+// message so the React page shows WHY something failed; in Production the message stays generic.
+builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = ctx =>
+{
+    if (ctx.HttpContext.RequestServices.GetRequiredService<IWebHostEnvironment>().IsDevelopment()
+        && ctx.Exception is not null)
+    {
+        ctx.ProblemDetails.Detail = ctx.Exception.Message;
+    }
+});
 
 builder.Services.AddCors(options => options.AddPolicy("web", policy => policy
     .WithOrigins(builder.Configuration["Web:Origin"] ?? "http://localhost:5173")
