@@ -1,0 +1,11 @@
+D:\Projects\OrderPilot\src\OrderPilot.Core\bin\Debug\net10.0\OrderPilot.Core.deps.json
+D:\Projects\OrderPilot\src\OrderPilot.Core\bin\Debug\net10.0\OrderPilot.Core.dll
+D:\Projects\OrderPilot\src\OrderPilot.Core\bin\Debug\net10.0\OrderPilot.Core.pdb
+D:\Projects\OrderPilot\src\OrderPilot.Core\obj\Debug\net10.0\OrderPilot.Core.GeneratedMSBuildEditorConfig.editorconfig
+D:\Projects\OrderPilot\src\OrderPilot.Core\obj\Debug\net10.0\OrderPilot.Core.AssemblyInfoInputs.cache
+D:\Projects\OrderPilot\src\OrderPilot.Core\obj\Debug\net10.0\OrderPilot.Core.AssemblyInfo.cs
+D:\Projects\OrderPilot\src\OrderPilot.Core\obj\Debug\net10.0\OrderPilot.Core.csproj.CoreCompileInputs.cache
+D:\Projects\OrderPilot\src\OrderPilot.Core\obj\Debug\net10.0\OrderPilot.Core.dll
+D:\Projects\OrderPilot\src\OrderPilot.Core\obj\Debug\net10.0\refint\OrderPilot.Core.dll
+D:\Projects\OrderPilot\src\OrderPilot.Core\obj\Debug\net10.0\OrderPilot.Core.pdb
+D:\Projects\OrderPilot\src\OrderPilot.Core\obj\Debug\net10.0\ref\OrderPilot.Core.dll
