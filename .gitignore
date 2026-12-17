@@ -1,0 +1,15 @@
+# .NET
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+
+# React
+web/node_modules/
+web/dist/
+
+# Never commit secrets
+appsettings.*.local.json
+.env
+*.bak

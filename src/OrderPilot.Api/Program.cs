@@ -1,23 +1,63 @@
+using System.ClientModel;
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Options;
+using OpenAI;
+using OrderPilot.Api.Infrastructure;
+using OrderPilot.Api.Options;
+using OrderPilot.Api.Services;
+using OrderPilot.Core.Abstractions;
+using Scalar.AspNetCore;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
+// ---------- Options pattern: typed + validated settings ----------
+builder.Services.AddOptions<AiSettings>()
+    .BindConfiguration(AiSettings.SectionName)
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+
+// ---------- Dependency injection ----------
+// SINGLETON: one instance for the whole app. Use for thread-safe, expensive or stateless things.
+builder.Services.AddSingleton<ISqlConnectionFactory, SqlConnectionFactory>();
+
+// The AI client is a Singleton too. Gemini (and Groq) expose an OpenAI-compatible API,
+// so one OpenAI client + Microsoft.Extensions.AI's IChatClient works for both.
+// Switching provider = changing Endpoint/Model/ApiKey in config. No code change.
+builder.Services.AddSingleton<IChatClient>(sp =>
+{
+    var ai = sp.GetRequiredService<IOptions<AiSettings>>().Value;
+    var openAi = new OpenAIClient(
+        new ApiKeyCredential(ai.ApiKey),
+        new OpenAIClientOptions { Endpoint = new Uri(ai.Endpoint) });
+
+    return openAi.GetChatClient(ai.Model).AsIChatClient();
+});
+
+// SCOPED: one instance per HTTP request. Use for anything holding per-request state
+// (DbContext, unit of work, services that use them).
+builder.Services.AddScoped<ISystemStatusService, SystemStatusService>();
+
+// TRANSIENT examples arrive on Day 4 (PdfTextExtractor, TextChunker): new instance every time.
 
 builder.Services.AddControllers();
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi();          // generates /openapi/v1.json
+builder.Services.AddProblemDetails();   // consistent JSON errors (RFC 7807)
+
+builder.Services.AddCors(options => options.AddPolicy("web", policy => policy
+    .WithOrigins(builder.Configuration["Web:Origin"] ?? "http://localhost:5173")
+    .AllowAnyHeader()
+    .AllowAnyMethod()));
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+// ---------- Middleware pipeline (order matters) ----------
+app.UseExceptionHandler();              // unhandled exceptions -> ProblemDetails JSON, no stack traces leak
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.MapScalarApiReference();        // API test UI at /scalar
 }
-
-app.UseHttpsRedirection();
-
-app.UseAuthorization();
-
+app.UseCors("web");
 app.MapControllers();
 
 app.Run();
