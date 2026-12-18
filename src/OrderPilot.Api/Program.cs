@@ -40,6 +40,7 @@ builder.Services.AddScoped<ISystemStatusService, SystemStatusService>();
 // TRANSIENT examples arrive on Day 4 (PdfTextExtractor, TextChunker): new instance every time.
 
 builder.Services.AddControllers();
+builder.Services.AddHealthChecks();   // liveness probe for Docker / cloud hosts
 builder.Services.AddOpenApi();          // generates /openapi/v1.json
 // Consistent JSON errors (RFC 7807). In Development we also return the real exception
 // message so the React page shows WHY something failed; in Production the message stays generic.
@@ -68,5 +69,6 @@ if (app.Environment.IsDevelopment())
 }
 app.UseCors("web");
 app.MapControllers();
+app.MapHealthChecks("/api/health");   // returns "Healthy" when the app is up
 
 app.Run();

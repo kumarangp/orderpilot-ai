@@ -13,3 +13,6 @@ web/dist/
 appsettings.*.local.json
 .env
 *.bak
+
+# Docker
+docker/sql/backup/*.bak

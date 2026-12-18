@@ -1,0 +1,10 @@
+**/bin
+**/obj
+**/node_modules
+**/dist
+.git
+.vs
+*.bak
+docker/sql/backup
+web
+tests
