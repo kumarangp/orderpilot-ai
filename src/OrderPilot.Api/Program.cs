@@ -1,11 +1,16 @@
 using System.ClientModel;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
 using OpenAI;
+using OrderPilot.Api.Data;
+using OrderPilot.Api.Data.Wwi;
+using OrderPilot.Api.Errors;
 using OrderPilot.Api.Infrastructure;
 using OrderPilot.Api.Options;
 using OrderPilot.Api.Services;
 using OrderPilot.Core.Abstractions;
+using OrderPilot.Core.Time;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -37,7 +42,20 @@ builder.Services.AddSingleton<IChatClient>(sp =>
 // (DbContext, unit of work, services that use them).
 builder.Services.AddScoped<ISystemStatusService, SystemStatusService>();
 
-// TRANSIENT examples arrive on Day 4 (PdfTextExtractor, TextChunker): new instance every time.
+// Day 2: order tools
+// EF Core DbContext for WideWorldImporters. AddDbContext registers it as SCOPED (one per request).
+// NoTracking: we only read, so EF skips change tracking (faster, less memory).
+builder.Services.AddDbContext<WwiDbContext>(options => options
+    .UseSqlServer(builder.Configuration.GetConnectionString("WwiReadOnly"))
+    .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
+
+builder.Services.AddScoped<IOrderRepository, OrderRepository>();      // SCOPED: per request, uses WwiDbContext (read-only login)
+builder.Services.AddScoped<IOrderQueryService, OrderQueryService>();  // SCOPED: validation + caching, used by API and AI
+builder.Services.AddTransient<IPeriodParser, PeriodParser>();          // TRANSIENT: stateless, new instance every time
+builder.Services.AddMemoryCache();                                     // IMemoryCache is a SINGLETON shared by all requests
+
+// Turns ArgumentException from services into HTTP 400 (runs before the default 500 handler)
+builder.Services.AddExceptionHandler<BadRequestExceptionHandler>();
 
 builder.Services.AddControllers();
 builder.Services.AddHealthChecks();   // liveness probe for Docker / cloud hosts
@@ -47,7 +65,8 @@ builder.Services.AddOpenApi();          // generates /openapi/v1.json
 builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = ctx =>
 {
     if (ctx.HttpContext.RequestServices.GetRequiredService<IWebHostEnvironment>().IsDevelopment()
-        && ctx.Exception is not null)
+        && ctx.Exception is not null
+        && ctx.ProblemDetails.Status >= 500)
     {
         ctx.ProblemDetails.Detail = ctx.Exception.Message;
     }
