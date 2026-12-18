@@ -82,3 +82,25 @@ export interface OrderDetails {
   lines: { stockItemId: number; description: string; quantity: number; unitPrice: number; lineTotal: number }[]
   orderTotal: number
 }
+
+// ---------- Day 4: documents / RAG (match OrderPilot.Core/Models/DocumentModels.cs) ----------
+export interface DocumentInfo {
+  id: number
+  fileName: string
+  pageCount: number | null
+  status: 'Queued' | 'Embedding' | 'Indexed' | 'Failed'
+  chunkCount: number
+  embeddedCount: number
+  uploadedAtUtc: string
+}
+
+export interface PolicyChunk {
+  chunkId: number
+  documentId: number
+  fileName: string
+  pageNumber: number | null
+  chunkIndex: number
+  content: string
+  distance: number
+  citation: string
+}

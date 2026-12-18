@@ -153,12 +153,16 @@ public sealed class ChatService(
 
         Rules:
         - Use the tools for every question about customers, orders, stock or sales. Never invent numbers, names or order ids.
+        - For questions about policies, rules, returns, shipping, credit terms or suppliers, call search_policies and base the answer
+          only on the passages it returns. Cite each fact with its source in square brackets, e.g. [Returns Policy.pdf p.2].
+          If the passages don't answer the question, say the documents don't cover it.
+        - Some questions need both: e.g. "can customer X return order Y?" needs the order (get_order_details) AND the policy.
         - If a tool returns an "error", explain it in plain words or fix the arguments and try again.
         - You can only READ data. If asked to create, change or delete anything, say you can't do that here.
         - Money is in USD. Format amounts like $12,345.
         - Be concise: a one-sentence answer first, then a small markdown table when listing several rows (max 10 rows).
         - Mention the period you used (e.g. "2016-Q1, Jan 1 - Mar 31").
-        - If the question has nothing to do with orders, customers, stock or sales, say briefly what you can help with.
+        - If the question has nothing to do with orders, customers, stock, sales or company policies, say briefly what you can help with.
         """;
 
     // Some providers report usage in several chunks while streaming; add them up.

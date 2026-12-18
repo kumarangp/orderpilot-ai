@@ -3,6 +3,7 @@ using Moq;
 using OrderPilot.Api.Ai;
 using OrderPilot.Core.Abstractions;
 using OrderPilot.Core.Models;
+using OrderPilot.Core.Rag;
 
 namespace OrderPilot.Tests;
 
@@ -11,17 +12,18 @@ namespace OrderPilot.Tests;
 public class OrderToolsTests
 {
     private readonly Mock<IOrderQueryService> _orders = new();
+    private readonly Mock<IDocumentService> _documents = new();
     private readonly OrderTools _tools;
 
-    public OrderToolsTests() => _tools = new OrderTools(_orders.Object);
+    public OrderToolsTests() => _tools = new OrderTools(_orders.Object, _documents.Object);
 
     [Fact]
-    public void AsAITools_ExposesSixToolsWithStableNames()
+    public void AsAITools_ExposesSevenToolsWithStableNames()
     {
         var names = _tools.AsAITools().Select(t => t.Name).ToList();
 
         Assert.Equal(
-            new[] { "get_top_customers", "get_unshipped_orders", "get_low_stock_items", "get_order_details", "get_sales_summary", "search_customers" },
+            new[] { "get_top_customers", "get_unshipped_orders", "get_low_stock_items", "get_order_details", "get_sales_summary", "search_customers", "search_policies" },
             names);
     }
 
@@ -61,5 +63,17 @@ public class OrderToolsTests
         var json = JsonSerializer.Serialize(await _tools.GetOrderDetails(999999));
 
         Assert.Contains("Order 999999 does not exist.", json);
+    }
+
+    [Fact]
+    public async Task SearchPolicies_ReturnsCitationAndText()
+    {
+        _documents.Setup(d => d.SearchAsync("return window", 4, It.IsAny<CancellationToken>()))
+                  .ReturnsAsync(new List<PolicyChunk> { new(1, 1, "Returns Policy.pdf", 1, 0, "Standard goods may be returned within 30 days.", 0.12) });
+
+        var json = JsonSerializer.Serialize(await _tools.SearchPolicies("return window"));
+
+        Assert.Contains("Returns Policy.pdf p.1", json);
+        Assert.Contains("within 30 days", json);
     }
 }

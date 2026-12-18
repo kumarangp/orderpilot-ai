@@ -13,8 +13,10 @@ using OrderPilot.Api.Data.Wwi;
 using OrderPilot.Api.Errors;
 using OrderPilot.Api.Infrastructure;
 using OrderPilot.Api.Options;
+using OrderPilot.Api.Rag;
 using OrderPilot.Api.Services;
 using OrderPilot.Core.Abstractions;
+using OrderPilot.Core.Rag;
 using OrderPilot.Core.Time;
 using Scalar.AspNetCore;
 
@@ -33,28 +35,32 @@ builder.Services.AddSingleton<ISqlConnectionFactory, SqlConnectionFactory>();
 // The AI client is a Singleton too. Gemini (and Groq) expose an OpenAI-compatible API,
 // so one OpenAI client + Microsoft.Extensions.AI's IChatClient works for both.
 // Switching provider = changing Endpoint/Model/ApiKey in config. No code change.
-//
+// ONE OpenAI-compatible client (SINGLETON) shared by chat and embeddings.
+builder.Services.AddSingleton(sp =>
+{
+    var ai = sp.GetRequiredService<IOptions<AiSettings>>().Value;
+    var clientOptions = new OpenAIClientOptions { Endpoint = new Uri(ai.Endpoint) };
+
+    // Gemini 3 needs its "thought signatures" sent back during tool calling; the OpenAI
+    // library drops them, so a small HTTP handler keeps them (see GeminiThoughtSignatureHandler).
+    if (ai.Endpoint.Contains("generativelanguage.googleapis.com", StringComparison.OrdinalIgnoreCase))
+    {
+        var handler = new GeminiThoughtSignatureHandler(
+            sp.GetRequiredService<IMemoryCache>(),
+            sp.GetRequiredService<ILogger<GeminiThoughtSignatureHandler>>());
+        clientOptions.Transport = new HttpClientPipelineTransport(new HttpClient(handler));
+    }
+
+    return new OpenAIClient(new ApiKeyCredential(ai.ApiKey), clientOptions);
+});
+
 // AddChatClient builds a PIPELINE around the raw client (like ASP.NET middleware):
 //   UseFunctionInvocation -> runs the tool-calling loop automatically
 //   UseLogging            -> logs every AI call (prompt/response at Trace level)
 builder.Services.AddChatClient(sp =>
     {
         var ai = sp.GetRequiredService<IOptions<AiSettings>>().Value;
-        var clientOptions = new OpenAIClientOptions { Endpoint = new Uri(ai.Endpoint) };
-
-        // Gemini 3 needs its "thought signatures" sent back during tool calling; the OpenAI
-        // library drops them, so a small HTTP handler keeps them (see GeminiThoughtSignatureHandler).
-        if (ai.Endpoint.Contains("generativelanguage.googleapis.com", StringComparison.OrdinalIgnoreCase))
-        {
-            var handler = new GeminiThoughtSignatureHandler(
-                sp.GetRequiredService<IMemoryCache>(),
-                sp.GetRequiredService<ILogger<GeminiThoughtSignatureHandler>>());
-            clientOptions.Transport = new HttpClientPipelineTransport(new HttpClient(handler));
-        }
-
-        var openAi = new OpenAIClient(new ApiKeyCredential(ai.ApiKey), clientOptions);
-
-        return openAi.GetChatClient(ai.Model).AsIChatClient();
+        return sp.GetRequiredService<OpenAIClient>().GetChatClient(ai.Model).AsIChatClient();
     })
     .UseFunctionInvocation(configure: f =>
     {
@@ -84,6 +90,20 @@ builder.Services.AddDbContext<OrderPilotDbContext>(options => options
     .UseSqlServer(builder.Configuration.GetConnectionString("OrderPilot")));   // app login: can write the audit log
 builder.Services.AddScoped<OrderTools>();                          // SCOPED: records the tools used in one request
 builder.Services.AddScoped<IChatService, ChatService>();
+
+// Day 4: RAG over policy documents
+// Embeddings (Gemini's free embedding model, same OpenAI-compatible client). SINGLETON, thread-safe.
+builder.Services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(sp =>
+{
+    var ai = sp.GetRequiredService<IOptions<AiSettings>>().Value;
+    return sp.GetRequiredService<OpenAIClient>().GetEmbeddingClient(ai.EmbeddingModel).AsIEmbeddingGenerator();
+});
+builder.Services.AddTransient<ITextExtractor, FileTextExtractor>();   // TRANSIENT: stateless helpers
+builder.Services.AddTransient<ITextChunker, TextChunker>();
+builder.Services.AddScoped<IDocumentStore, DocumentStore>();           // SCOPED: per request
+builder.Services.AddScoped<IDocumentService, DocumentService>();
+builder.Services.AddSingleton<IEmbeddingQueue, EmbeddingQueue>();      // SINGLETON: one queue for the app
+builder.Services.AddHostedService<EmbeddingWorker>();                  // background worker for the app's lifetime
 
 // Rate limiting: max 10 chat requests per minute per client IP, so nobody can burn the free AI quota.
 builder.Services.AddRateLimiter(options =>

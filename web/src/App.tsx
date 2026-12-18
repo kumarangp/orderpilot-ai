@@ -5,6 +5,7 @@ import SetupPage from './pages/SetupPage'
 // Code splitting: each page is downloaded only when the user opens it.
 const ChatPage = lazy(() => import('./pages/ChatPage'))
 const ExplorerPage = lazy(() => import('./pages/ExplorerPage'))
+const DocumentsPage = lazy(() => import('./pages/DocumentsPage'))
 
 export default function App() {
   return (
@@ -13,6 +14,7 @@ export default function App() {
         <span className="brand">OrderPilot AI</span>
         <NavLink to="/chat">Ask OrderPilot</NavLink>
         <NavLink to="/explorer">Data explorer</NavLink>
+        <NavLink to="/documents">Documents</NavLink>
         <NavLink to="/setup">Setup check</NavLink>
       </nav>
       <Suspense fallback={<main><p className="sub">Loading…</p></main>}>
@@ -20,6 +22,7 @@ export default function App() {
           <Route path="/" element={<Navigate to="/chat" replace />} />
           <Route path="/chat" element={<ChatPage />} />
           <Route path="/explorer" element={<ExplorerPage />} />
+          <Route path="/documents" element={<DocumentsPage />} />
           <Route path="/setup" element={<SetupPage />} />
           <Route path="*" element={<main><h1>Page not found</h1></main>} />
         </Routes>

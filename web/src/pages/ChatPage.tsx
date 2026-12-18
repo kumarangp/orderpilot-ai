@@ -10,6 +10,8 @@ const SUGGESTIONS = [
   'Show sales by month for 2015',
   'What is in order 73595?',
   "What is Tailspin Toys (Jessie, ND)'s credit limit?",
+  'How long do customers have to return damaged goods?',
+  'Can the customer of order 73420 still return it?',
 ]
 
 export default function ChatPage() {

@@ -17,6 +17,8 @@
     <PackageReference Include="Microsoft.Extensions.AI" Version="11.1.0" />
     <PackageReference Include="Microsoft.Extensions.AI.OpenAI" Version="11.1.0" />
     <PackageReference Include="Scalar.AspNetCore" Version="3.5.2" />
+    <!-- PdfPig (package id "PdfPig", namespace UglyToad.PdfPig): open-source PDF text extraction (Day 4 RAG). "*" = latest stable -->
+    <PackageReference Include="PdfPig" Version="*" />
   </ItemGroup>
 
   <ItemGroup>

@@ -2,16 +2,17 @@ using System.ComponentModel;
 using System.Text.Json;
 using Microsoft.Extensions.AI;
 using OrderPilot.Core.Abstractions;
+using OrderPilot.Core.Rag;
 
 namespace OrderPilot.Api.Ai;
 
-// The six order tools, exposed to the LLM through function calling.
+// The six order tools + one policy-search tool (RAG), exposed to the LLM through function calling.
 // - [Description] text is sent to the model as the tool's documentation: it decides WHEN to call
 //   a tool and WHAT arguments to pass from these descriptions alone, so they are written carefully.
 // - Every call goes through IOrderQueryService, so the model gets exactly the same validation,
 //   read-only access and caching as the REST endpoints and the Data explorer.
 // - SCOPED: one instance per chat request (it records which tools were called in that request).
-public sealed class OrderTools(IOrderQueryService orders)
+public sealed class OrderTools(IOrderQueryService orders, IDocumentService documents)
 {
     private readonly List<string> _calls = [];
 
@@ -29,6 +30,7 @@ public sealed class OrderTools(IOrderQueryService orders)
         AIFunctionFactory.Create(GetOrderDetails, "get_order_details"),
         AIFunctionFactory.Create(GetSalesSummary, "get_sales_summary"),
         AIFunctionFactory.Create(SearchCustomers, "search_customers"),
+        AIFunctionFactory.Create(SearchPolicies, "search_policies"),
     ];
 
     [Description("Top customers ranked by invoiced sales (USD) for a period.")]
@@ -69,6 +71,19 @@ public sealed class OrderTools(IOrderQueryService orders)
         [Description("Part of the customer name, at least 2 characters, e.g. 'Tailspin'.")] string name,
         CancellationToken ct = default)
         => Run("search_customers", new { name }, async () => await orders.SearchCustomersAsync(name, ct));
+
+    [Description("Search the company's policy documents (returns, shipping, credit terms, supplier onboarding) and return the most relevant passages with their source. Use it for any question about rules, policies, terms or procedures.")]
+    public Task<object> SearchPolicies(
+        [Description("The question or topic in plain words, e.g. 'return window for damaged goods'.")] string question,
+        [Description("How many passages to return, 1-10.")] int top = 4,
+        CancellationToken ct = default)
+        => Run("search_policies", new { question, top }, async () =>
+        {
+            var hits = await documents.SearchAsync(question, top, ct);
+            if (hits.Count == 0) return new { error = "No policy documents are indexed yet." };
+            // Only what the model needs: the citation to quote, the text, and how close it matched.
+            return hits.Select(h => new { source = h.Citation, text = h.Content, distance = Math.Round(h.Distance, 3) }).ToList();
+        });
 
     // Records the call, runs it, and turns validation errors into a message the MODEL can read
     // and correct itself with (e.g. "top must be between 1 and 50"), instead of failing the chat.
