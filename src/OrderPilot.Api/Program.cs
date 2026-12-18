@@ -1,9 +1,14 @@
 using System.ClientModel;
+using System.ClientModel.Primitives;
+using System.Threading.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
 using OpenAI;
+using OrderPilot.Api.Ai;
 using OrderPilot.Api.Data;
+using OrderPilot.Api.Data.App;
 using OrderPilot.Api.Data.Wwi;
 using OrderPilot.Api.Errors;
 using OrderPilot.Api.Infrastructure;
@@ -28,15 +33,35 @@ builder.Services.AddSingleton<ISqlConnectionFactory, SqlConnectionFactory>();
 // The AI client is a Singleton too. Gemini (and Groq) expose an OpenAI-compatible API,
 // so one OpenAI client + Microsoft.Extensions.AI's IChatClient works for both.
 // Switching provider = changing Endpoint/Model/ApiKey in config. No code change.
-builder.Services.AddSingleton<IChatClient>(sp =>
-{
-    var ai = sp.GetRequiredService<IOptions<AiSettings>>().Value;
-    var openAi = new OpenAIClient(
-        new ApiKeyCredential(ai.ApiKey),
-        new OpenAIClientOptions { Endpoint = new Uri(ai.Endpoint) });
+//
+// AddChatClient builds a PIPELINE around the raw client (like ASP.NET middleware):
+//   UseFunctionInvocation -> runs the tool-calling loop automatically
+//   UseLogging            -> logs every AI call (prompt/response at Trace level)
+builder.Services.AddChatClient(sp =>
+    {
+        var ai = sp.GetRequiredService<IOptions<AiSettings>>().Value;
+        var clientOptions = new OpenAIClientOptions { Endpoint = new Uri(ai.Endpoint) };
 
-    return openAi.GetChatClient(ai.Model).AsIChatClient();
-});
+        // Gemini 3 needs its "thought signatures" sent back during tool calling; the OpenAI
+        // library drops them, so a small HTTP handler keeps them (see GeminiThoughtSignatureHandler).
+        if (ai.Endpoint.Contains("generativelanguage.googleapis.com", StringComparison.OrdinalIgnoreCase))
+        {
+            var handler = new GeminiThoughtSignatureHandler(
+                sp.GetRequiredService<IMemoryCache>(),
+                sp.GetRequiredService<ILogger<GeminiThoughtSignatureHandler>>());
+            clientOptions.Transport = new HttpClientPipelineTransport(new HttpClient(handler));
+        }
+
+        var openAi = new OpenAIClient(new ApiKeyCredential(ai.ApiKey), clientOptions);
+
+        return openAi.GetChatClient(ai.Model).AsIChatClient();
+    })
+    .UseFunctionInvocation(configure: f =>
+    {
+        f.MaximumIterationsPerRequest = 5;    // stop runaway tool loops
+        f.AllowConcurrentInvocation = false;  // tools share one DbContext per request, which is not thread-safe
+    })
+    .UseLogging();
 
 // SCOPED: one instance per HTTP request. Use for anything holding per-request state
 // (DbContext, unit of work, services that use them).
@@ -53,6 +78,21 @@ builder.Services.AddScoped<IOrderRepository, OrderRepository>();      // SCOPED:
 builder.Services.AddScoped<IOrderQueryService, OrderQueryService>();  // SCOPED: validation + caching, used by API and AI
 builder.Services.AddTransient<IPeriodParser, PeriodParser>();          // TRANSIENT: stateless, new instance every time
 builder.Services.AddMemoryCache();                                     // IMemoryCache is a SINGLETON shared by all requests
+
+// Day 3: AI chat
+builder.Services.AddDbContext<OrderPilotDbContext>(options => options
+    .UseSqlServer(builder.Configuration.GetConnectionString("OrderPilot")));   // app login: can write the audit log
+builder.Services.AddScoped<OrderTools>();                          // SCOPED: records the tools used in one request
+builder.Services.AddScoped<IChatService, ChatService>();
+
+// Rate limiting: max 10 chat requests per minute per client IP, so nobody can burn the free AI quota.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("chat", http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+});
 
 // Turns ArgumentException from services into HTTP 400 (runs before the default 500 handler)
 builder.Services.AddExceptionHandler<BadRequestExceptionHandler>();
@@ -87,6 +127,7 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference();        // API test UI at /scalar
 }
 app.UseCors("web");
+app.UseRateLimiter();
 app.MapControllers();
 app.MapHealthChecks("/api/health");   // returns "Healthy" when the app is up
 

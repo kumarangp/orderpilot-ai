@@ -52,3 +52,31 @@ button:disabled { opacity: 0.5; cursor: default; }
 .bars { display: grid; gap: 6px; }
 .barrow { display: grid; grid-template-columns: 70px minmax(0, 1fr) 110px; gap: 10px; align-items: center; font-size: 14px; }
 .barrow b { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---------- Day 3: chat ---------- */
+.chat { display: flex; flex-direction: column; min-height: calc(100vh - 60px); }
+.chat-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.chat-head h1 { margin: 0; }
+button.ghost { background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
+.thread { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 8px 0 16px; }
+.suggest { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.suggest p { width: 100%; margin: 0; }
+.suggest button { margin: 0; text-align: left; }
+.bubble { max-width: 860px; border-radius: 14px; padding: 12px 16px; }
+.bubble.user { align-self: flex-end; background: var(--ink); color: var(--bg); border-bottom-right-radius: 4px; white-space: pre-wrap; }
+.bubble.bot { align-self: flex-start; background: var(--panel); border: 1px solid var(--line); border-bottom-left-radius: 4px; width: 100%; }
+.toolchips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.toolchip { font: 12.5px ui-monospace, Consolas, monospace; background: #ff4f0018; color: var(--acc); border: 1px solid #ff4f0055; padding: 3px 8px; border-radius: 6px; }
+.md p { margin: 6px 0; }
+.md table { border-collapse: collapse; margin: 8px 0; font-size: 14px; display: block; overflow-x: auto; }
+.md th, .md td { border-bottom: 1px solid var(--line); padding: 6px 12px 6px 0; text-align: left; }
+.md th { color: var(--mute); font-weight: 500; }
+.meta { font-size: 12.5px; color: var(--mute); margin: 8px 0 0; }
+.typing span { display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%; background: var(--mute); animation: blink 1s infinite; }
+.typing span:nth-child(2) { animation-delay: .15s }
+.typing span:nth-child(3) { animation-delay: .3s }
+@keyframes blink { 50% { opacity: .2 } }
+.ask { position: sticky; bottom: 0; display: flex; gap: 10px; align-items: flex-end; padding: 12px 0 16px; background: var(--bg); }
+.ask textarea { flex: 1; font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); resize: vertical; }
+.ask button { margin: 0; min-height: 46px; }
+@media (prefers-reduced-motion: reduce) { .typing span { animation: none } }

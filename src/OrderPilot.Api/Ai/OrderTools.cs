@@ -1,0 +1,88 @@
+using System.ComponentModel;
+using System.Text.Json;
+using Microsoft.Extensions.AI;
+using OrderPilot.Core.Abstractions;
+
+namespace OrderPilot.Api.Ai;
+
+// The six order tools, exposed to the LLM through function calling.
+// - [Description] text is sent to the model as the tool's documentation: it decides WHEN to call
+//   a tool and WHAT arguments to pass from these descriptions alone, so they are written carefully.
+// - Every call goes through IOrderQueryService, so the model gets exactly the same validation,
+//   read-only access and caching as the REST endpoints and the Data explorer.
+// - SCOPED: one instance per chat request (it records which tools were called in that request).
+public sealed class OrderTools(IOrderQueryService orders)
+{
+    private readonly List<string> _calls = [];
+
+    /// <summary>Raised whenever the model calls a tool, so the UI can show it live.</summary>
+    public Action<string, string>? OnToolCall { get; set; }
+
+    /// <summary>Names of the tools called during this request (for the audit log).</summary>
+    public IReadOnlyList<string> CallsMade => _calls;
+
+    public IList<AITool> AsAITools() =>
+    [
+        AIFunctionFactory.Create(GetTopCustomers, "get_top_customers"),
+        AIFunctionFactory.Create(GetUnshippedOrders, "get_unshipped_orders"),
+        AIFunctionFactory.Create(GetLowStockItems, "get_low_stock_items"),
+        AIFunctionFactory.Create(GetOrderDetails, "get_order_details"),
+        AIFunctionFactory.Create(GetSalesSummary, "get_sales_summary"),
+        AIFunctionFactory.Create(SearchCustomers, "search_customers"),
+    ];
+
+    [Description("Top customers ranked by invoiced sales (USD) for a period.")]
+    public Task<object> GetTopCustomers(
+        [Description("Period: last-quarter, this-quarter, last-month, this-month, last-N-days (e.g. last-30-days), ytd, last-year, a year like 2015, a quarter like 2016-Q1, or a month like 2016-03.")] string period = "last-quarter",
+        [Description("How many customers to return, 1-50.")] int top = 5,
+        CancellationToken ct = default)
+        => Run("get_top_customers", new { period, top }, async () => await orders.GetTopCustomersAsync(period, top, ct));
+
+    [Description("Orders that have not been invoiced/shipped yet, oldest first, with days waiting and order value.")]
+    public Task<object> GetUnshippedOrders(
+        [Description("Only orders waiting at least this many days, 0-365.")] int olderThanDays = 0,
+        [Description("How many orders to return, 1-50.")] int top = 20,
+        CancellationToken ct = default)
+        => Run("get_unshipped_orders", new { olderThanDays, top }, async () => await orders.GetUnshippedOrdersAsync(olderThanDays, top, ct));
+
+    [Description("Stock items closest to or below their reorder level (quantity on hand vs reorder level).")]
+    public Task<object> GetLowStockItems(
+        [Description("How many items to return, 1-50.")] int top = 10,
+        CancellationToken ct = default)
+        => Run("get_low_stock_items", new { top }, async () => await orders.GetLowStockItemsAsync(top, ct));
+
+    [Description("One sales order with header (customer, dates, PO number, invoiced or not) and its lines.")]
+    public Task<object> GetOrderDetails(
+        [Description("The order number, e.g. 73595.")] int orderId,
+        CancellationToken ct = default)
+        => Run("get_order_details", new { orderId }, async () =>
+            (object?)await orders.GetOrderDetailsAsync(orderId, ct) ?? new { error = $"Order {orderId} does not exist." });
+
+    [Description("Invoiced sales totals per month for a period (USD).")]
+    public Task<object> GetSalesSummary(
+        [Description("Period, same formats as get_top_customers. Default: ytd.")] string period = "ytd",
+        CancellationToken ct = default)
+        => Run("get_sales_summary", new { period }, async () => await orders.GetSalesSummaryAsync(period, ct));
+
+    [Description("Find customers whose name contains the given text. Use it to get a customer's id, city, phone or credit limit.")]
+    public Task<object> SearchCustomers(
+        [Description("Part of the customer name, at least 2 characters, e.g. 'Tailspin'.")] string name,
+        CancellationToken ct = default)
+        => Run("search_customers", new { name }, async () => await orders.SearchCustomersAsync(name, ct));
+
+    // Records the call, runs it, and turns validation errors into a message the MODEL can read
+    // and correct itself with (e.g. "top must be between 1 and 50"), instead of failing the chat.
+    private async Task<object> Run(string name, object args, Func<Task<object>> action)
+    {
+        _calls.Add(name);
+        OnToolCall?.Invoke(name, JsonSerializer.Serialize(args));
+        try
+        {
+            return await action();
+        }
+        catch (ArgumentException ex)
+        {
+            return new { error = ex.Message.Split('\n')[0].Trim() };
+        }
+    }
+}

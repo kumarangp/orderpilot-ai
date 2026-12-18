@@ -12,6 +12,9 @@ public interface IOrderQueryService
     Task<OrderDetails?> GetOrderDetailsAsync(int orderId, CancellationToken ct);
     Task<ToolResult<IReadOnlyList<SalesSummaryRow>>> GetSalesSummaryAsync(string? period, CancellationToken ct);
     Task<IReadOnlyList<CustomerLookup>> SearchCustomersAsync(string name, CancellationToken ct);
+
+    /// <summary>"Today" for the sample data (latest order date). The AI is told this date.</summary>
+    Task<DateOnly> GetBusinessTodayAsync(CancellationToken ct);
 }
 
 // Wraps a result with the period it covers, so the UI/AI can say "for 2016-Q1 (Jan 1 - Mar 31)".

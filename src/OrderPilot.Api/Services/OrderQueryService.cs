@@ -72,6 +72,8 @@ public sealed class OrderQueryService(
         }) ?? [];
     }
 
+    public Task<DateOnly> GetBusinessTodayAsync(CancellationToken ct) => GetTodayAsync(ct);
+
     // "Today" for the sample data (latest order date). Cached because it never changes at runtime.
     private async Task<DateOnly> GetTodayAsync(CancellationToken ct) =>
         await cache.GetOrCreateAsync("business-today", entry =>
