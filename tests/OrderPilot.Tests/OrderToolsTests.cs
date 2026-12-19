@@ -13,17 +13,18 @@ public class OrderToolsTests
 {
     private readonly Mock<IOrderQueryService> _orders = new();
     private readonly Mock<IDocumentService> _documents = new();
+    private readonly Mock<IOrderEntryService> _entry = new();
     private readonly OrderTools _tools;
 
-    public OrderToolsTests() => _tools = new OrderTools(_orders.Object, _documents.Object);
+    public OrderToolsTests() => _tools = new OrderTools(_orders.Object, _documents.Object, _entry.Object);
 
     [Fact]
-    public void AsAITools_ExposesSevenToolsWithStableNames()
+    public void AsAITools_ExposesNineToolsWithStableNames()
     {
         var names = _tools.AsAITools().Select(t => t.Name).ToList();
 
         Assert.Equal(
-            new[] { "get_top_customers", "get_unshipped_orders", "get_low_stock_items", "get_order_details", "get_sales_summary", "search_customers", "search_policies" },
+            new[] { "get_top_customers", "get_unshipped_orders", "get_low_stock_items", "get_order_details", "get_sales_summary", "search_customers", "search_policies", "search_stock_items", "draft_order" },
             names);
     }
 
@@ -75,5 +76,22 @@ public class OrderToolsTests
 
         Assert.Contains("Returns Policy.pdf p.1", json);
         Assert.Contains("within 30 days", json);
+    }
+
+    [Fact]
+    public async Task DraftOrder_RaisesDraftForTheUi_AndSavesNothing()
+    {
+        var customer = new CustomerCredit(1012, "Tailspin Toys (Jessie, ND)", 8000m, 3900m);
+        var check = new OrderCheck(customer, [], 0m, [], true, null);
+        _entry.Setup(e => e.CheckAsync(It.IsAny<CheckOrderRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(check);
+        OrderDraft? shown = null;
+        _tools.OnDraft = d => shown = d;
+
+        var json = JsonSerializer.Serialize(await _tools.DraftOrder(1012, [new OrderLineRequest(1, 20)], "TT-4471"));
+
+        Assert.NotNull(shown);
+        Assert.Equal("TT-4471", shown!.CustomerPurchaseOrder);
+        Assert.Contains("NOT saved", json);
+        _entry.Verify(e => e.CreateAsync(It.IsAny<CreateOrderRequest>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

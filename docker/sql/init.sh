@@ -26,4 +26,7 @@ fi
 echo "== 3. Logins =="
 "$SQLCMD" "${CONN[@]}" -v READER_PASSWORD="$READER_PASSWORD" APP_PASSWORD="$APP_PASSWORD" -i /scripts/docker/03_logins_docker.sql
 
+echo "== 4. Day 6: master data permissions + order effort columns =="
+"$SQLCMD" "${CONN[@]}" -i /scripts/shared/04_day6_master_data.sql
+
 echo "== Database setup complete =="

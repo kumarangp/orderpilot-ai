@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Caching.Memory;
+using OrderPilot.Api.Infrastructure;
 using OrderPilot.Core.Abstractions;
 using OrderPilot.Core.Models;
 using OrderPilot.Core.Time;
@@ -14,7 +15,8 @@ public sealed class OrderQueryService(
     IOrderRepository repo,
     IPeriodParser periods,
     IMemoryCache cache,
-    ILogger<OrderQueryService> logger) : IOrderQueryService
+    ILogger<OrderQueryService> logger,
+    CustomerCacheSignal? customerCache = null) : IOrderQueryService   // Day 6: optional, so existing tests still compile
 {
     public const int MaxRows = 50;
 
@@ -67,6 +69,7 @@ public sealed class OrderQueryService(
         return await cache.GetOrCreateAsync(key, async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
+            if (customerCache is not null) entry.AddExpirationToken(customerCache.Token);   // expires when a customer is saved
             logger.LogDebug("Cache miss for {Key}", key);
             return await repo.SearchCustomersAsync(term, 20, ct);
         }) ?? [];

@@ -44,6 +44,7 @@ public sealed class ChatService(
         // and the consumer (this method, which yields events to the HTTP response).
         var channel = Channel.CreateUnbounded<ChatStreamEvent>(new UnboundedChannelOptions { SingleReader = true });
         tools.OnToolCall = (name, args) => channel.Writer.TryWrite(ChatStreamEvent.ToolCall(name, args));
+        tools.OnDraft = draft => channel.Writer.TryWrite(ChatStreamEvent.DraftOrder(draft));
 
         var producer = RunAsync(question, messages, channel.Writer, ct);
 
@@ -158,7 +159,12 @@ public sealed class ChatService(
           If the passages don't answer the question, say the documents don't cover it.
         - Some questions need both: e.g. "can customer X return order Y?" needs the order (get_order_details) AND the policy.
         - If a tool returns an "error", explain it in plain words or fix the arguments and try again.
-        - You can only READ data. If asked to create, change or delete anything, say you can't do that here.
+        - You can only READ data, with ONE exception: you may PREPARE a new sales order with draft_order.
+          When the user pastes an order (for example a customer email) or asks to create one:
+          find the customer with search_customers and each product with search_stock_items, then call draft_order.
+          Pick the closest matching names; if a customer or product is ambiguous or missing, ask instead of guessing.
+          The draft is NOT saved: tell the user to review it and press Confirm. Mention any stock or credit warnings.
+        - You cannot change or delete existing orders or any other data. If asked, say you can't do that here.
         - Money is in USD. Format amounts like $12,345.
         - Be concise: a one-sentence answer first, then a small markdown table when listing several rows (max 10 rows).
         - Mention the period you used (e.g. "2016-Q1, Jan 1 - Mar 31").

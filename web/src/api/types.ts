@@ -104,3 +104,214 @@ export interface PolicyChunk {
   distance: number
   citation: string
 }
+
+// ---------- Day 5: order entry (match OrderPilot.Core/Models/OrderEntryModels.cs) ----------
+export interface OrderLineRequest {
+  stockItemId: number
+  quantity: number
+}
+
+export interface StockItemLookup {
+  stockItemId: number
+  stockItemName: string
+  unitPrice: number
+  quantityOnHand: number
+}
+
+export interface CustomerCredit {
+  customerId: number
+  customerName: string
+  creditLimit: number | null
+  outstanding: number
+  isOnCreditHold: boolean   // Day 6
+  paymentDays: number       // Day 6
+  available: number | null
+}
+
+export interface CheckedLine {
+  stockItemId: number
+  stockItemName: string
+  quantity: number
+  unitPrice: number
+  lineTotal: number
+  quantityOnHand: number
+  backordered: number
+}
+
+export interface OrderCheck {
+  customer: CustomerCredit
+  lines: CheckedLine[]
+  total: number
+  warnings: string[]
+  canSave: boolean
+  blockReason: string | null
+}
+
+export interface CreatedOrder {
+  orderId: number
+  alreadyExisted: boolean
+  check: OrderCheck
+}
+
+export interface OrderDraft {
+  customerId: number
+  customerPurchaseOrder: string | null
+  requiredDate: string | null
+  lines: OrderLineRequest[]
+  check: OrderCheck
+}
+
+// ---------- Day 6: master data + reports (match MasterDataModels.cs / ReportModels.cs) ----------
+export interface LookupItem {
+  id: number
+  name: string
+}
+
+export interface PagedResult<T> {
+  items: T[]
+  total: number
+  page: number
+  pageSize: number
+}
+
+export interface DeleteCheck {
+  canDelete: boolean
+  reason: string | null
+}
+
+export interface MasterLookups {
+  customerCategories: LookupItem[]
+  deliveryMethods: LookupItem[]
+  headOffices: LookupItem[]
+  suppliers: LookupItem[]
+  colors: LookupItem[]
+  packageTypes: LookupItem[]
+}
+
+export interface CityLookup {
+  cityId: number
+  name: string
+}
+
+export interface CustomerListRow {
+  customerId: number
+  customerName: string
+  category: string
+  city: string
+  creditLimit: number | null
+  billTo: string
+  isOnCreditHold: boolean
+}
+
+export interface CustomerUpsert {
+  customerName: string
+  customerCategoryId: number
+  billToCustomerId: number | null
+  contactName: string
+  phoneNumber: string
+  emailAddress: string | null
+  deliveryMethodId: number
+  deliveryCityId: number
+  addressLine1: string
+  addressLine2: string | null
+  postalCode: string
+  creditLimit: number | null
+  paymentDays: number
+  isOnCreditHold: boolean
+  websiteUrl: string | null
+}
+
+export interface CustomerDetails extends CustomerUpsert {
+  customerId: number
+  deliveryCityName: string
+}
+
+export interface StockItemListRow {
+  stockItemId: number
+  stockItemName: string
+  supplier: string
+  unitPackage: string
+  unitPrice: number
+  quantityOnHand: number
+  reorderLevel: number
+}
+
+export interface StockItemUpsert {
+  stockItemName: string
+  supplierId: number
+  colorId: number | null
+  unitPackageId: number
+  outerPackageId: number
+  brand: string | null
+  size: string | null
+  barcode: string | null
+  unitPrice: number
+  recommendedRetailPrice: number | null
+  taxRate: number
+  typicalWeightPerUnit: number
+  leadTimeDays: number
+  quantityPerOuter: number
+  isChillerStock: boolean
+  quantityOnHand: number
+  reorderLevel: number
+  targetStockLevel: number
+  binLocation: string | null
+}
+
+export interface StockItemDetails extends StockItemUpsert {
+  stockItemId: number
+}
+
+export interface SalesOrderLineView {
+  stockItemId: number
+  stockItemName: string
+  quantity: number
+  unitPrice: number
+  lineTotal: number
+}
+
+export interface SalesOrderView {
+  orderId: number
+  createdAtUtc: string
+  customerId: number
+  customerName: string
+  customerPurchaseOrder: string | null
+  requiredDate: string | null
+  source: 'Manual' | 'AI'
+  entrySeconds: number | null
+  entryClicks: number | null
+  total: number
+  lines: SalesOrderLineView[]
+}
+
+export interface OrderRegister {
+  orders: SalesOrderView[]
+  count: number
+  total: number
+}
+
+export interface CustomerSalesTotal {
+  customerId: number
+  customerName: string
+  orders: number
+  total: number
+}
+
+export interface EntryEffort {
+  source: 'Manual' | 'AI'
+  orders: number
+  ordersWithEffort: number
+  averageSeconds: number | null
+  averageClicks: number | null
+}
+
+export interface ReorderRow {
+  stockItemId: number
+  stockItemName: string
+  supplier: string
+  quantityOnHand: number
+  reorderLevel: number
+  targetStockLevel: number
+  quantityPerOuter: number
+  suggestedQuantity: number
+}

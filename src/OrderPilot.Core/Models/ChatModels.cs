@@ -10,6 +10,7 @@ public sealed record ChatRequest(IReadOnlyList<ChatTurn> Messages);
 //   { "type": "text",  "text": "Tailspin Toys led..." }       (many of these, word by word)
 //   { "type": "done",  "tokens": 1840, "ms": 2100, "tools": ["get_top_customers"] }
 //   { "type": "error", "message": "..." }
+//   { "type": "draft", "draft": { customerId, lines, check... } }  (AI order draft waiting for Confirm)
 public sealed record ChatStreamEvent(
     string Type,
     string? Text = null,
@@ -18,12 +19,14 @@ public sealed record ChatStreamEvent(
     long? Tokens = null,
     long? Ms = null,
     IReadOnlyList<string>? Tools = null,
-    string? Message = null)
+    string? Message = null,
+    OrderDraft? Draft = null)
 {
     public static ChatStreamEvent TextChunk(string text) => new("text", Text: text);
     public static ChatStreamEvent ToolCall(string tool, string args) => new("tool", Tool: tool, Args: args);
     public static ChatStreamEvent Done(long? tokens, long ms, IReadOnlyList<string> tools) => new("done", Tokens: tokens, Ms: ms, Tools: tools);
     public static ChatStreamEvent Error(string message) => new("error", Message: message);
+    public static ChatStreamEvent DraftOrder(OrderDraft draft) => new("draft", Draft: draft);
 }
 
 // ---------- AI audit log row (GET /api/chat/audit) ----------

@@ -22,7 +22,7 @@ USE WideWorldImporters;
 IF USER_ID(N'orderpilot_reader') IS NULL CREATE USER orderpilot_reader FOR LOGIN orderpilot_reader;
 ALTER ROLE db_datareader ADD MEMBER orderpilot_reader;
 IF USER_ID(N'orderpilot_app') IS NULL CREATE USER orderpilot_app FOR LOGIN orderpilot_app;
-ALTER ROLE db_datareader ADD MEMBER orderpilot_app;   -- app may read item prices, never writes WWI
+ALTER ROLE db_datareader ADD MEMBER orderpilot_app;   -- app reads WWI; Day 6 (04_day6_master_data.sql) lets it write 4 master-data tables only
 GO
 
 USE OrderPilot;

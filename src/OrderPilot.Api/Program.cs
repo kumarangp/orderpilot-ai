@@ -1,6 +1,7 @@
 using System.ClientModel;
 using System.ClientModel.Primitives;
 using System.Threading.RateLimiting;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.AI;
@@ -9,6 +10,7 @@ using OpenAI;
 using OrderPilot.Api.Ai;
 using OrderPilot.Api.Data;
 using OrderPilot.Api.Data.App;
+using OrderPilot.Api.Data.Master;
 using OrderPilot.Api.Data.Wwi;
 using OrderPilot.Api.Errors;
 using OrderPilot.Api.Infrastructure;
@@ -64,7 +66,7 @@ builder.Services.AddChatClient(sp =>
     })
     .UseFunctionInvocation(configure: f =>
     {
-        f.MaximumIterationsPerRequest = 5;    // stop runaway tool loops
+        f.MaximumIterationsPerRequest = 8;    // stop runaway tool loops (drafting an order needs ~5 rounds)
         f.AllowConcurrentInvocation = false;  // tools share one DbContext per request, which is not thread-safe
     })
     .UseLogging();
@@ -105,6 +107,20 @@ builder.Services.AddScoped<IDocumentService, DocumentService>();
 builder.Services.AddSingleton<IEmbeddingQueue, EmbeddingQueue>();      // SINGLETON: one queue for the app
 builder.Services.AddHostedService<EmbeddingWorker>();                  // background worker for the app's lifetime
 
+// Day 5: order entry (manual screen + confirmed AI drafts)
+builder.Services.AddScoped<IOrderEntryService, OrderEntryService>();
+
+// Day 6: master data (customers, items) + reports
+// A THIRD DbContext, for writing master data in WideWorldImporters. It uses the orderpilot_app login,
+// which database/04_day6_master_data.sql allows to write four tables only. The connection string is the
+// OrderPilot one pointed at WideWorldImporters, so there's no extra secret (override with "WwiMaster").
+builder.Services.AddDbContext<WwiMasterDbContext>(options => options.UseSqlServer(
+    builder.Configuration.GetConnectionString("WwiMaster")
+    ?? OnDatabase(builder.Configuration.GetConnectionString("OrderPilot"), "WideWorldImporters")));
+builder.Services.AddSingleton<CustomerCacheSignal>();                  // SINGLETON: one signal shared by all requests
+builder.Services.AddScoped<IMasterDataService, MasterDataService>();
+builder.Services.AddScoped<IReportService, ReportService>();
+
 // Rate limiting: max 10 chat requests per minute per client IP, so nobody can burn the free AI quota.
 builder.Services.AddRateLimiter(options =>
 {
@@ -115,6 +131,7 @@ builder.Services.AddRateLimiter(options =>
 });
 
 // Turns ArgumentException from services into HTTP 400 (runs before the default 500 handler)
+builder.Services.AddExceptionHandler<DomainExceptionHandler>();     // Day 6: field errors -> 400, in-use -> 409
 builder.Services.AddExceptionHandler<BadRequestExceptionHandler>();
 
 builder.Services.AddControllers();
@@ -128,7 +145,8 @@ builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = 
         && ctx.Exception is not null
         && ctx.ProblemDetails.Status >= 500)
     {
-        ctx.ProblemDetails.Detail = ctx.Exception.Message;
+        // GetBaseException: EF wraps SQL errors ("see the inner exception"); show the real SQL message.
+        ctx.ProblemDetails.Detail = ctx.Exception.GetBaseException().Message;
     }
 });
 
@@ -152,3 +170,9 @@ app.MapControllers();
 app.MapHealthChecks("/api/health");   // returns "Healthy" when the app is up
 
 app.Run();
+
+// Same server and login, different database.
+static string? OnDatabase(string? connectionString, string database) =>
+    string.IsNullOrWhiteSpace(connectionString)
+        ? connectionString
+        : new SqlConnectionStringBuilder(connectionString) { InitialCatalog = database }.ConnectionString;

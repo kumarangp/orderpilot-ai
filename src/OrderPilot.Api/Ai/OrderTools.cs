@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Text.Json;
 using Microsoft.Extensions.AI;
 using OrderPilot.Core.Abstractions;
+using OrderPilot.Core.Models;
 using OrderPilot.Core.Rag;
 
 namespace OrderPilot.Api.Ai;
@@ -12,12 +13,15 @@ namespace OrderPilot.Api.Ai;
 // - Every call goes through IOrderQueryService, so the model gets exactly the same validation,
 //   read-only access and caching as the REST endpoints and the Data explorer.
 // - SCOPED: one instance per chat request (it records which tools were called in that request).
-public sealed class OrderTools(IOrderQueryService orders, IDocumentService documents)
+public sealed class OrderTools(IOrderQueryService orders, IDocumentService documents, IOrderEntryService entry)
 {
     private readonly List<string> _calls = [];
 
     /// <summary>Raised whenever the model calls a tool, so the UI can show it live.</summary>
     public Action<string, string>? OnToolCall { get; set; }
+
+    /// <summary>Raised when the model prepares an order draft, so the UI can show it with a Confirm button.</summary>
+    public Action<OrderDraft>? OnDraft { get; set; }
 
     /// <summary>Names of the tools called during this request (for the audit log).</summary>
     public IReadOnlyList<string> CallsMade => _calls;
@@ -31,6 +35,8 @@ public sealed class OrderTools(IOrderQueryService orders, IDocumentService docum
         AIFunctionFactory.Create(GetSalesSummary, "get_sales_summary"),
         AIFunctionFactory.Create(SearchCustomers, "search_customers"),
         AIFunctionFactory.Create(SearchPolicies, "search_policies"),
+        AIFunctionFactory.Create(SearchStockItems, "search_stock_items"),
+        AIFunctionFactory.Create(DraftOrder, "draft_order"),
     ];
 
     [Description("Top customers ranked by invoiced sales (USD) for a period.")]
@@ -83,6 +89,37 @@ public sealed class OrderTools(IOrderQueryService orders, IDocumentService docum
             if (hits.Count == 0) return new { error = "No policy documents are indexed yet." };
             // Only what the model needs: the citation to quote, the text, and how close it matched.
             return hits.Select(h => new { source = h.Citation, text = h.Content, distance = Math.Round(h.Distance, 3) }).ToList();
+        });
+
+    [Description("Find stock items (products) whose name contains the given text. Returns id, name, unit price and quantity on hand. Use it to turn product names from an email into stock item ids.")]
+    public Task<object> SearchStockItems(
+        [Description("Part of the product name, at least 2 characters, e.g. 'rocket launcher'.")] string name,
+        CancellationToken ct = default)
+        => Run("search_stock_items", new { name }, async () => await entry.SearchStockItemsAsync(name, ct));
+
+    // HUMAN IN THE LOOP: this tool cannot save anything. It checks the order with the same rules as the
+    // manual screen and shows a DRAFT in the chat; only the user's Confirm click creates the order.
+    [Description("Prepare a DRAFT sales order for the user to review. It is NOT saved: the user confirms it on screen. Get the ids first with search_customers and search_stock_items. Returns prices, total, stock warnings and whether credit allows it.")]
+    public Task<object> DraftOrder(
+        [Description("Customer id from search_customers.")] int customerId,
+        [Description("Order lines: stockItemId from search_stock_items and the quantity.")] OrderLineRequest[] lines,
+        [Description("The customer's purchase order reference, if given (e.g. TT-4471).")] string? customerPurchaseOrder = null,
+        [Description("Required-by date as yyyy-MM-dd, if given.")] string? requiredDate = null,
+        CancellationToken ct = default)
+        => Run("draft_order", new { customerId, lines, customerPurchaseOrder, requiredDate }, async () =>
+        {
+            var check = await entry.CheckAsync(new CheckOrderRequest(customerId, lines), ct);
+            OnDraft?.Invoke(new OrderDraft(customerId, customerPurchaseOrder, requiredDate, lines, check));
+            return new
+            {
+                status = "Draft shown to the user with a Confirm button. NOT saved yet.",
+                customer = check.Customer.CustomerName,
+                total = check.Total,
+                canSave = check.CanSave,
+                blockReason = check.BlockReason,
+                warnings = check.Warnings,
+                lines = check.Lines.Select(l => new { l.StockItemName, l.Quantity, l.UnitPrice, l.LineTotal, l.Backordered }),
+            };
         });
 
     // Records the call, runs it, and turns validation errors into a message the MODEL can read

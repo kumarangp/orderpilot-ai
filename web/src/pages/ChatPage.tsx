@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useLocation } from 'react-router'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { DraftOrderCard } from '../components/DraftOrderCard'
 import { useChatStream, type ChatMessage } from '../hooks/useChatStream'
 
 const SUGGESTIONS = [
@@ -12,11 +14,14 @@ const SUGGESTIONS = [
   "What is Tailspin Toys (Jessie, ND)'s credit limit?",
   'How long do customers have to return damaged goods?',
   'Can the customer of order 73420 still return it?',
+  'Create an order for Tailspin Toys (Head Office): 20 USB rocket launchers (Gray) and 10 brown shipping cartons 356x229x229mm, PO TT-4471',
 ]
 
 export default function ChatPage() {
   const { messages, busy, send, stop, clear } = useChatStream()
-  const [input, setInput] = useState('')
+  // The Traditional way page can hand over the same customer email: it arrives as router state.
+  const location = useLocation()
+  const [input, setInput] = useState(() => (location.state as { prompt?: string } | null)?.prompt ?? '')
   const endRef = useRef<HTMLDivElement>(null)
 
   // Keep the newest message in view while the answer streams in
@@ -67,7 +72,7 @@ export default function ChatPage() {
       <form className="ask" onSubmit={submit}>
         <textarea
           id="chat-input"
-          rows={2}
+          rows={input.includes('\n') ? 8 : 2}
           value={input}
           placeholder="Ask about customers, orders, stock or sales…"
           onChange={(e) => setInput(e.target.value)}
@@ -105,6 +110,7 @@ function Bubble({ m }: { m: ChatMessage }) {
       ) : (
         m.status === 'streaming' && <p className="typing"><span /><span /><span /></p>
       )}
+      {m.draft && <DraftOrderCard draft={m.draft} startedAt={m.startedAt} />}
       {m.status === 'stopped' && <p className="sub">Stopped.</p>}
       {m.status === 'done' && m.ms !== undefined && (
         <p className="meta">

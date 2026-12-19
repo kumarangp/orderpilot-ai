@@ -16,6 +16,8 @@ public sealed class WwiDbContext(DbContextOptions<WwiDbContext> options) : DbCon
     public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
     public DbSet<StockItem> StockItems => Set<StockItem>();
     public DbSet<StockItemHolding> StockItemHoldings => Set<StockItemHolding>();
+    public DbSet<CustomerTransaction> CustomerTransactions => Set<CustomerTransaction>();
+    public DbSet<Supplier> Suppliers => Set<Supplier>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -56,7 +58,20 @@ public sealed class WwiDbContext(DbContextOptions<WwiDbContext> options) : DbCon
             e.Property(x => x.ExtendedPrice).HasPrecision(18, 2);
         });
 
-        b.Entity<StockItem>(e => e.ToTable("StockItems", "Warehouse").HasKey(x => x.StockItemID));
+        b.Entity<StockItem>(e =>
+        {
+            e.ToTable("StockItems", "Warehouse").HasKey(x => x.StockItemID);
+            e.Property(x => x.UnitPrice).HasPrecision(18, 2);
+            e.HasOne(x => x.Supplier).WithMany().HasForeignKey(x => x.SupplierID);
+        });
+
+        b.Entity<Supplier>(e => e.ToTable("Suppliers", "Purchasing").HasKey(x => x.SupplierID));
+
+        b.Entity<CustomerTransaction>(e =>
+        {
+            e.ToTable("CustomerTransactions", "Sales").HasKey(x => x.CustomerTransactionID);
+            e.Property(x => x.OutstandingBalance).HasPrecision(18, 2);
+        });
 
         b.Entity<StockItemHolding>(e =>
         {

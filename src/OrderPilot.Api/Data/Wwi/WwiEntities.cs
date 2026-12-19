@@ -11,6 +11,8 @@ public sealed class Customer
     public string PhoneNumber { get; set; } = "";
     public int DeliveryCityID { get; set; }
     public decimal? CreditLimit { get; set; }
+    public bool IsOnCreditHold { get; set; }             // Day 6: credit hold blocks new orders
+    public int PaymentDays { get; set; }
 
     public City DeliveryCity { get; set; } = null!;
 }
@@ -70,8 +72,18 @@ public sealed class StockItem
 {
     public int StockItemID { get; set; }
     public string StockItemName { get; set; } = "";
+    public decimal UnitPrice { get; set; }
+    public int SupplierID { get; set; }                  // Day 6: stock reorder report
+    public int QuantityPerOuter { get; set; }
 
     public StockItemHolding? Holding { get; set; }
+    public Supplier Supplier { get; set; } = null!;
+}
+
+public sealed class Supplier
+{
+    public int SupplierID { get; set; }
+    public string SupplierName { get; set; } = "";
 }
 
 public sealed class StockItemHolding
@@ -82,4 +94,12 @@ public sealed class StockItemHolding
     public int TargetStockLevel { get; set; }
 
     public StockItem StockItem { get; set; } = null!;
+}
+
+// Customer ledger: invoices, payments and credits. OutstandingBalance > 0 = money still owed.
+public sealed class CustomerTransaction
+{
+    public int CustomerTransactionID { get; set; }
+    public int CustomerID { get; set; }
+    public decimal OutstandingBalance { get; set; }
 }
