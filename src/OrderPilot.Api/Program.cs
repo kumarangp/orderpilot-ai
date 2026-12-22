@@ -14,6 +14,7 @@ using OrderPilot.Api.Data.Master;
 using OrderPilot.Api.Data.Wwi;
 using OrderPilot.Api.Errors;
 using OrderPilot.Api.Infrastructure;
+using OrderPilot.Api.Mcp;
 using OrderPilot.Api.Options;
 using OrderPilot.Api.Rag;
 using OrderPilot.Api.Services;
@@ -121,6 +122,16 @@ builder.Services.AddSingleton<CustomerCacheSignal>();                  // SINGLE
 builder.Services.AddScoped<IMasterDataService, MasterDataService>();
 builder.Services.AddScoped<IReportService, ReportService>();
 
+// Day 7: MCP server + AI audit dashboard
+// OrderPilot's tools, published over the Model Context Protocol so Claude Code / Claude Desktop / VS Code
+// can use them. Same services as the REST API, so the same validation and read-only boundaries apply.
+builder.Services.AddSingleton<McpOrderPreviews>();      // SINGLETON: previews live 15 minutes in IMemoryCache
+builder.Services.AddScoped<McpCallRunner>();             // SCOPED: audits each tool call with the request's DbContext
+builder.Services.AddScoped<IAuditService, AuditService>();
+builder.Services.AddMcpServer()
+    .WithHttpTransport()                                 // Streamable HTTP (stateless by default in SDK v2)
+    .WithToolsFromAssembly();                            // every [McpServerToolType] class in this project
+
 // Rate limiting: max 10 chat requests per minute per client IP, so nobody can burn the free AI quota.
 builder.Services.AddRateLimiter(options =>
 {
@@ -128,6 +139,10 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("chat", http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+    // MCP clients call several tools per question, so they get a higher limit than the chat.
+    options.AddPolicy("mcp", http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
 });
 
 // Turns ArgumentException from services into HTTP 400 (runs before the default 500 handler)
@@ -165,8 +180,21 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference();        // API test UI at /scalar
 }
 app.UseCors("web");
+
+// Day 7: who may call /mcp. No Mcp:ApiKey -> this computer only. With a key -> "Authorization: Bearer <key>".
+app.UseWhen(ctx => ctx.Request.Path.StartsWithSegments("/mcp"), mcp => mcp.Use(async (ctx, next) =>
+{
+    if (!McpAccess.IsAllowed(app.Configuration["Mcp:ApiKey"], ctx.Request.Headers.Authorization.ToString(), ctx.Connection.RemoteIpAddress))
+    {
+        ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        return;
+    }
+    await next(ctx);
+}));
+
 app.UseRateLimiter();
 app.MapControllers();
+app.MapMcp("/mcp").RequireRateLimiting("mcp");   // MCP endpoint: http://localhost:5080/mcp
 app.MapHealthChecks("/api/health");   // returns "Healthy" when the app is up
 
 app.Run();

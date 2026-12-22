@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
-import type { OrderDraft } from '../api/types'
+import type { OrderDraft, OrderUpdatePreview } from '../api/types'
 
 export interface ToolCall {
   tool: string
@@ -15,12 +15,14 @@ export interface ChatMessage {
   tokens?: number | null
   ms?: number
   draft?: OrderDraft          // an AI order draft waiting for the user's Confirm
+  change?: OrderUpdatePreview // Day 8: an AI change to a saved order, waiting for Confirm
+  outcome?: string            // Day 8: what the user did with the card (sent to the AI with the history)
   startedAt: number           // when the question was sent (to time "question -> saved order")
 }
 
 // One server-sent event from POST /api/chat (matches ChatStreamEvent in OrderPilot.Core)
 interface StreamEvent {
-  type: 'text' | 'tool' | 'done' | 'error' | 'draft'
+  type: 'text' | 'tool' | 'done' | 'error' | 'draft' | 'orderChange'
   text?: string
   tool?: string
   args?: string
@@ -28,6 +30,7 @@ interface StreamEvent {
   ms?: number
   message?: string
   draft?: OrderDraft
+  change?: OrderUpdatePreview
 }
 
 const newId = () => crypto.randomUUID()
@@ -59,7 +62,9 @@ export function useChatStream() {
       const history = [...messages, user]
         .filter((m) => m.status === 'done' && m.content)
         .slice(-20)
-        .map((m) => ({ role: m.role, content: m.content }))
+        // Day 8: the AI can't see the cards, so tell it what happened to them ("saved as sales order #73652"),
+        // otherwise a later "change the date" makes it draft a NEW order (a duplicate).
+        .map((m) => ({ role: m.role, content: m.outcome ? `${m.content}\n\n[${m.outcome}]` : m.content }))
 
       setMessages((list) => [...list, user, reply])
       setBusy(true)
@@ -110,6 +115,7 @@ export function useChatStream() {
             if (evt.type === 'text') patch(reply.id, (m) => ({ ...m, content: m.content + (evt.text ?? '') }))
             else if (evt.type === 'tool') patch(reply.id, (m) => ({ ...m, tools: [...m.tools, { tool: evt.tool ?? '', args: evt.args ?? '' }] }))
             else if (evt.type === 'draft') patch(reply.id, (m) => ({ ...m, draft: evt.draft }))
+            else if (evt.type === 'orderChange') patch(reply.id, (m) => ({ ...m, change: evt.change }))
             else if (evt.type === 'done') patch(reply.id, (m) => ({ ...m, status: 'done', tokens: evt.tokens, ms: evt.ms }))
             else if (evt.type === 'error') patch(reply.id, (m) => ({ ...m, status: 'error', content: evt.message ?? 'Something went wrong.' }))
           }
@@ -129,6 +135,8 @@ export function useChatStream() {
 
   const stop = useCallback(() => abortRef.current?.abort(), [])
   const clear = useCallback(() => setMessages([]), [])
+  // Day 8: a card reports what the user did with it (confirmed as order #N / discarded)
+  const setOutcome = useCallback((id: string, outcome: string) => patch(id, (m) => ({ ...m, outcome })), [])
 
-  return { messages, busy, send, stop, clear }
+  return { messages, busy, send, stop, clear, setOutcome }
 }

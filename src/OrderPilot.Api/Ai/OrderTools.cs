@@ -3,11 +3,12 @@ using System.Text.Json;
 using Microsoft.Extensions.AI;
 using OrderPilot.Core.Abstractions;
 using OrderPilot.Core.Models;
+using OrderPilot.Core.Orders;
 using OrderPilot.Core.Rag;
 
 namespace OrderPilot.Api.Ai;
 
-// The six order tools + one policy-search tool (RAG), exposed to the LLM through function calling.
+// The order tools, the policy-search tool (RAG) and the draft tools, exposed to the LLM through function calling.
 // - [Description] text is sent to the model as the tool's documentation: it decides WHEN to call
 //   a tool and WHAT arguments to pass from these descriptions alone, so they are written carefully.
 // - Every call goes through IOrderQueryService, so the model gets exactly the same validation,
@@ -23,6 +24,9 @@ public sealed class OrderTools(IOrderQueryService orders, IDocumentService docum
     /// <summary>Raised when the model prepares an order draft, so the UI can show it with a Confirm button.</summary>
     public Action<OrderDraft>? OnDraft { get; set; }
 
+    /// <summary>Day 8: raised when the model prepares a change to a saved order (shown with a Confirm button).</summary>
+    public Action<OrderUpdatePreview>? OnOrderChange { get; set; }
+
     /// <summary>Names of the tools called during this request (for the audit log).</summary>
     public IReadOnlyList<string> CallsMade => _calls;
 
@@ -37,6 +41,7 @@ public sealed class OrderTools(IOrderQueryService orders, IDocumentService docum
         AIFunctionFactory.Create(SearchPolicies, "search_policies"),
         AIFunctionFactory.Create(SearchStockItems, "search_stock_items"),
         AIFunctionFactory.Create(DraftOrder, "draft_order"),
+        AIFunctionFactory.Create(DraftOrderChange, "draft_order_change"),
     ];
 
     [Description("Top customers ranked by invoiced sales (USD) for a period.")]
@@ -119,6 +124,39 @@ public sealed class OrderTools(IOrderQueryService orders, IDocumentService docum
                 blockReason = check.BlockReason,
                 warnings = check.Warnings,
                 lines = check.Lines.Select(l => new { l.StockItemName, l.Quantity, l.UnitPrice, l.LineTotal, l.Backordered }),
+            };
+        });
+
+    // Day 8: HUMAN IN THE LOOP for changes too. This tool saves nothing: it shows the change (before -> after)
+    // with a Confirm button. Without it the model could only draft a NEW order, which created duplicates.
+    [Description("Prepare a CHANGE to an existing OrderPilot sales order for the user to review: required-by date, PO, " +
+                 "quantities, removing or adding items. Use it whenever the user wants to change an order that already exists " +
+                 "(for example one saved earlier in this chat). It is NOT saved: the user confirms it on screen.")]
+    public Task<object> DraftOrderChange(
+        [Description("The order number, e.g. 73652.")] int orderId,
+        [Description("New required-by date as yyyy-MM-dd. Omit to keep the current one.")] string? requiredDate = null,
+        [Description("New customer purchase order reference. Omit to keep the current one.")] string? customerPurchaseOrder = null,
+        [Description("Only the lines that change: stockItemId and the NEW quantity. Quantity 0 removes the line; an item " +
+                     "not on the order is added (find its id with search_stock_items). Omit lines that stay the same.")] OrderLineRequest[]? lineChanges = null,
+        CancellationToken ct = default)
+        => Run("draft_order_change", new { orderId, requiredDate, customerPurchaseOrder, lineChanges }, async () =>
+        {
+            var preview = await entry.PreviewChangeAsync(orderId, customerPurchaseOrder, OrderChanges.ParseDate(requiredDate), lineChanges, ct)
+                ?? throw new ArgumentException($"Order {orderId} is not an OrderPilot order. Only orders saved by OrderPilot (73650 and up) can be changed.");
+            OnOrderChange?.Invoke(preview);
+            return new
+            {
+                status = preview.CanSave
+                    ? "Change shown to the user with a Confirm button. NOT saved yet."
+                    : "This change can't be saved: " + preview.BlockReason,
+                orderId,
+                customer = preview.CustomerName,
+                requiredDate = new { before = preview.RequiredDateBefore, after = preview.Request.RequiredDate },
+                purchaseOrder = new { before = preview.PurchaseOrderBefore, after = preview.Request.CustomerPurchaseOrder },
+                lineChanges = preview.Changes.Where(c => c.Change != "unchanged"),
+                totalBefore = preview.TotalBefore,
+                totalAfter = preview.Check.Total,
+                warnings = preview.Check.Warnings,
             };
         });
 

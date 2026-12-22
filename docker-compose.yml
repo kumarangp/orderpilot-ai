@@ -73,6 +73,9 @@ services:
       ConnectionStrings__OrderPilot: "Server=sqlserver,1433;Database=OrderPilot;User Id=orderpilot_app;Password=${APP_PASSWORD};TrustServerCertificate=True;Application Name=OrderPilot.Api"
       Ai__ApiKey: ${GEMINI_API_KEY:?Set GEMINI_API_KEY in .env}
       Ai__Model: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      # MCP endpoint (http://localhost:5081/mcp). Calls from the host are not "localhost" inside
+      # the container, so Docker needs a key: clients send "Authorization: Bearer <MCP_API_KEY>".
+      Mcp__ApiKey: ${MCP_API_KEY:-}
     ports:
       - "5081:8080"             # API test page: http://localhost:5081/scalar
     restart: unless-stopped

@@ -45,6 +45,7 @@ public sealed class ChatService(
         var channel = Channel.CreateUnbounded<ChatStreamEvent>(new UnboundedChannelOptions { SingleReader = true });
         tools.OnToolCall = (name, args) => channel.Writer.TryWrite(ChatStreamEvent.ToolCall(name, args));
         tools.OnDraft = draft => channel.Writer.TryWrite(ChatStreamEvent.DraftOrder(draft));
+        tools.OnOrderChange = change => channel.Writer.TryWrite(ChatStreamEvent.OrderChange(change));
 
         var producer = RunAsync(question, messages, channel.Writer, ct);
 
@@ -164,7 +165,13 @@ public sealed class ChatService(
           find the customer with search_customers and each product with search_stock_items, then call draft_order.
           Pick the closest matching names; if a customer or product is ambiguous or missing, ask instead of guessing.
           The draft is NOT saved: tell the user to review it and press Confirm. Mention any stock or credit warnings.
-        - You cannot change or delete existing orders or any other data. If asked, say you can't do that here.
+        - To CHANGE an order that already exists (required-by date, PO, quantities, removing or adding items), call
+          draft_order_change with its order number. Orders the user confirmed in this chat are marked in the conversation
+          as "saved as sales order #N". NEVER call draft_order again for an order that exists: that creates a duplicate.
+          A change is NOT saved either: tell the user to review it and press Confirm.
+          Only orders saved by OrderPilot (numbers 73650 and up) can be changed.
+        - You cannot delete orders or change any other data (customers, items, stock). If asked, say you can't do that here.
+        - Copy dates, numbers and names exactly as the tools return them.
         - Money is in USD. Format amounts like $12,345.
         - Be concise: a one-sentence answer first, then a small markdown table when listing several rows (max 10 rows).
         - Mention the period you used (e.g. "2016-Q1, Jan 1 - Mar 31").

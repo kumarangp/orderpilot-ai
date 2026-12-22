@@ -252,3 +252,51 @@ pre.email { white-space: pre-wrap; font: 13.5px/1.5 system-ui, sans-serif; backg
 .dialog::backdrop { background: #0007; }
 .dialog h2 { margin: 0 0 8px; font-size: 19px; }
 .dialog .row-actions { justify-content: flex-end; margin-top: 16px; }
+
+/* ---------- Day 7: AI audit dashboard ---------- */
+.audit-kpis { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-top: 18px; }
+.kpi-tile { padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
+.kpi-tile span { font-size: 13px; color: var(--mute); }
+.kpi-tile b { font-size: 28px; font-variant-numeric: tabular-nums; }
+.kpi-tile b.bad { color: #c0392b; }
+.kpi-tile small { color: var(--mute); font-size: 12.5px; }
+.audit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; margin: 16px 0; }
+.chart-panel { padding: 16px 18px; }
+.chart-panel h3, .grow-title { margin: 0 0 12px; font-size: 16px; }
+.grow-title { flex: 1; margin: 0; }
+.chart-panel .hbars { padding: 0 !important; }
+.daybars { display: flex; align-items: flex-end; gap: 4px; height: 170px; }
+.daybar { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; min-width: 0; }
+.daybar .stack { flex: 1; width: 100%; max-width: 28px; display: flex; flex-direction: column; justify-content: flex-end; }
+.seg.ok { background: #c43c00; border-radius: 3px 3px 0 0; }
+.seg.failed { background: #b42318; opacity: .55; }
+.daybar small { font-size: 10.5px; color: var(--mute); white-space: nowrap; }
+.legend { display: flex; gap: 16px; margin-top: 10px; font-size: 12.5px; color: var(--mute); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+.legend i.ok { background: #c43c00; } .legend i.failed { background: #b42318; opacity: .55; }
+.chip.mcp { margin: 0; background: #e6e1fb; color: #4b2a9b; }
+.chip.okc { margin: 0; background: #e3f4ea; color: #1a6b3c; }
+.data td.question { max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.data td.tools { font-size: 12.5px; color: var(--mute); max-width: 240px; }
+.data td.nowrap { white-space: nowrap; }
+.data tr.clickable { cursor: pointer; }
+.data tr.clickable:hover td { background: var(--bg); }
+
+/* ---------- Day 8: changing saved orders ---------- */
+.review { flex: 1 1 420px; padding: 16px; display: grid; gap: 10px; align-content: start; }
+.review h4 { margin: 0; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
+.change-view { display: grid; gap: 8px; }
+.change-view .data { font-size: 13.5px; }
+.change-view s { color: var(--mute); }
+.header-changes { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; font-size: 14px; }
+.header-changes dt { color: var(--mute); }
+.header-changes dd { margin: 0; }
+.chip.chg { margin: 0; }
+.chip.chg.added { background: #e3f4ea; color: #1a6b3c; }
+.chip.chg.changed { background: #fff1d6; color: #7a4200; }
+.chip.chg.removed { background: #fde8e6; color: #9b1c12; }
+.chip.edited { background: #fff1d6; color: #7a4200; }
+tr.chg-removed td:first-child { text-decoration: line-through; color: var(--mute); }
+.draft .change-view { margin-top: 6px; }
+.edit-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 16px; align-items: start; }
+@media (max-width: 520px) { .edit-layout { grid-template-columns: 1fr; } }

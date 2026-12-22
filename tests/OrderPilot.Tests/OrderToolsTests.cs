@@ -19,12 +19,12 @@ public class OrderToolsTests
     public OrderToolsTests() => _tools = new OrderTools(_orders.Object, _documents.Object, _entry.Object);
 
     [Fact]
-    public void AsAITools_ExposesNineToolsWithStableNames()
+    public void AsAITools_ExposesTenToolsWithStableNames()
     {
         var names = _tools.AsAITools().Select(t => t.Name).ToList();
 
         Assert.Equal(
-            new[] { "get_top_customers", "get_unshipped_orders", "get_low_stock_items", "get_order_details", "get_sales_summary", "search_customers", "search_policies", "search_stock_items", "draft_order" },
+            new[] { "get_top_customers", "get_unshipped_orders", "get_low_stock_items", "get_order_details", "get_sales_summary", "search_customers", "search_policies", "search_stock_items", "draft_order", "draft_order_change" },
             names);
     }
 
@@ -93,5 +93,33 @@ public class OrderToolsTests
         Assert.Equal("TT-4471", shown!.CustomerPurchaseOrder);
         Assert.Contains("NOT saved", json);
         _entry.Verify(e => e.CreateAsync(It.IsAny<CreateOrderRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task DraftOrderChange_ShowsTheChangeAndSavesNothing()
+    {
+        var check = new OrderCheck(new CustomerCredit(987, "Akhil Nadar", 3465m, 0m), [], 2080m, [], true, null);
+        var preview = new OrderUpdatePreview(73652, "Akhil Nadar",
+            new UpdateOrderRequest("AAAAAAAAB9E=", null, new DateOnly(2027, 1, 1), [new OrderLineRequest(225, 2)]),
+            null, null, 2080m, [], true, check, true, null);
+        _entry.Setup(e => e.PreviewChangeAsync(73652, null, new DateOnly(2027, 1, 1), null, It.IsAny<CancellationToken>()))
+              .ReturnsAsync(preview);
+        OrderUpdatePreview? shown = null;
+        _tools.OnOrderChange = p => shown = p;
+
+        var json = JsonSerializer.Serialize(await _tools.DraftOrderChange(73652, requiredDate: "2027-01-01"));
+
+        Assert.Same(preview, shown);                                   // the UI gets the change card
+        Assert.Contains("NOT saved yet", json);
+        _entry.Verify(e => e.UpdateAsync(It.IsAny<int>(), It.IsAny<UpdateOrderRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+        _entry.Verify(e => e.CreateAsync(It.IsAny<CreateOrderRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task DraftOrderChange_BadDate_IsAMessageTheModelCanFix()
+    {
+        var json = JsonSerializer.Serialize(await _tools.DraftOrderChange(73652, requiredDate: "01-JAN-2027"));
+
+        Assert.Contains("yyyy-MM-dd", json);
     }
 }

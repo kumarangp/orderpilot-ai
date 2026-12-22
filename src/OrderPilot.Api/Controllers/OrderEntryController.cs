@@ -35,4 +35,25 @@ public sealed class OrderEntryController(IOrderEntryService entry) : ControllerB
         // 201 Created for a new order; 200 OK when the key was already used (nothing new created).
         return created.AlreadyExisted ? Ok(created) : StatusCode(StatusCodes.Status201Created, created);
     }
+
+    // ---------- Day 8: change a saved order ----------
+
+    /// <summary>One OrderPilot order with its lines and RowVersion (send it back when updating).</summary>
+    [HttpGet("orders/{orderId:int}")]
+    public async Task<ActionResult<EditableOrder>> GetOrder(int orderId, CancellationToken ct)
+        => await entry.GetOrderAsync(orderId, ct) is { } order ? Ok(order) : OrderNotFound(orderId);
+
+    /// <summary>Check a change without saving it: before/after per line, totals, warnings, can it be saved.</summary>
+    [HttpPost("orders/{orderId:int}/preview-update")]
+    public async Task<ActionResult<OrderUpdatePreview>> PreviewUpdate(int orderId, [FromBody] UpdateOrderRequest request, CancellationToken ct)
+        => await entry.PreviewUpdateAsync(orderId, request, ct) is { } preview ? Ok(preview) : OrderNotFound(orderId);
+
+    /// <summary>Save the change. 409 Conflict when someone else saved the order after it was loaded.</summary>
+    [HttpPut("orders/{orderId:int}")]
+    public async Task<ActionResult<UpdatedOrder>> Update(int orderId, [FromBody] UpdateOrderRequest request, CancellationToken ct)
+        => await entry.UpdateAsync(orderId, request, ct) is { } updated ? Ok(updated) : OrderNotFound(orderId);
+
+    private ActionResult OrderNotFound(int orderId) =>
+        Problem(statusCode: StatusCodes.Status404NotFound, title: "Order not found",
+            detail: $"Order {orderId} is not an OrderPilot order (only orders saved here, from 73650 up, can be changed).");
 }

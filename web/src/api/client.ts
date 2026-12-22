@@ -52,10 +52,13 @@ export async function postJson<T>(path: string, body: unknown, signal?: AbortSig
   return (await (await send('POST', path, body, signal)).json()) as T
 }
 
-// PUT and DELETE answer 204 No Content, so there is nothing to parse.
-export async function putJson(path: string, body: unknown): Promise<void> {
-  await send('PUT', path, body)
+// PUT answers 204 No Content (master data) or 200 with JSON (order update, Day 8).
+export async function putJson<T = void>(path: string, body: unknown): Promise<T> {
+  const res = await send('PUT', path, body)
+  return (res.status === 204 ? undefined : await res.json()) as T
 }
+
+// DELETE answers 204 No Content, so there is nothing to parse.
 
 export async function deleteJson(path: string): Promise<void> {
   await send('DELETE', path)

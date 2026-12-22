@@ -41,7 +41,11 @@ export function OrderCheckView({ check }: { check: OrderCheck }) {
 
 // HUMAN IN THE LOOP: the AI only proposes. Nothing is saved until the user presses Confirm,
 // which calls the same validated API as the manual screen.
-export function DraftOrderCard({ draft, startedAt }: { draft: OrderDraft; startedAt: number }) {
+export function DraftOrderCard({ draft, startedAt, onOutcome }: {
+  draft: OrderDraft
+  startedAt: number
+  onOutcome?: (note: string) => void       // Day 8: tells the chat history what happened to this draft
+}) {
   // One idempotency key per draft: pressing Confirm twice (or a retry) can never create two orders.
   const key = useRef(crypto.randomUUID())
   const [state, setState] = useState<'draft' | 'saving' | 'saved' | 'discarded' | 'error'>('draft')
@@ -64,6 +68,8 @@ export function DraftOrderCard({ draft, startedAt }: { draft: OrderDraft; starte
         entryClicks: 2,
       })
       setResult(created)
+      onOutcome?.(`The user confirmed this draft and it was saved as sales order #${created.orderId}. ` +
+        `To change it, use draft_order_change with orderId ${created.orderId}; do not draft it again.`)
       setSavedAfter(Math.round((Date.now() - startedAt) / 1000))
       setState('saved')
     } catch (e) {
@@ -97,7 +103,7 @@ export function DraftOrderCard({ draft, startedAt }: { draft: OrderDraft; starte
           <button type="button" onClick={() => void confirm()} disabled={!draft.check.canSave || state === 'saving'}>
             {state === 'saving' ? 'Saving…' : 'Confirm order'}
           </button>
-          <button type="button" className="ghost" onClick={() => setState('discarded')}>Discard</button>
+          <button type="button" className="ghost" onClick={() => { setState('discarded'); onOutcome?.('The user discarded this draft. Nothing was saved.') }}>Discard</button>
         </div>
       )}
     </div>

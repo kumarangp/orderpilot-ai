@@ -59,3 +59,45 @@ public sealed record OrderDraft(
     string? RequiredDate,
     IReadOnlyList<OrderLineRequest> Lines,
     OrderCheck Check);
+
+// ---------- Day 8: changing a saved order ----------
+
+// The WHOLE new state of the order (header + every line). RowVersion is the version the client
+// loaded: if someone saved the order since, the update is refused instead of overwriting their change.
+public sealed record UpdateOrderRequest(
+    string RowVersion,
+    string? CustomerPurchaseOrder,
+    DateOnly? RequiredDate,
+    IReadOnlyList<OrderLineRequest> Lines);
+
+public sealed record EditableOrder(
+    int OrderId,
+    int CustomerId,
+    string CustomerName,
+    string? CustomerPurchaseOrder,
+    DateOnly? RequiredDate,
+    string Source,
+    string RowVersion,
+    DateTime CreatedAtUtc,
+    DateTime? ModifiedAtUtc,
+    IReadOnlyList<SalesOrderLineView> Lines,
+    decimal Total);
+
+// One line compared before -> after. Change: "added", "changed", "removed" or "unchanged".
+public sealed record LineChange(int StockItemId, string StockItemName, int? QuantityBefore, int? QuantityAfter, string Change);
+
+// What the user reviews before confirming a change. Request is sent back unchanged by the Confirm button.
+public sealed record OrderUpdatePreview(
+    int OrderId,
+    string CustomerName,
+    UpdateOrderRequest Request,
+    string? PurchaseOrderBefore,
+    DateOnly? RequiredDateBefore,
+    decimal TotalBefore,
+    IReadOnlyList<LineChange> Changes,
+    bool HasChanges,
+    OrderCheck Check,
+    bool CanSave,
+    string? BlockReason);
+
+public sealed record UpdatedOrder(int OrderId, decimal Total, string RowVersion);

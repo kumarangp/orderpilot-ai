@@ -29,4 +29,7 @@ echo "== 3. Logins =="
 echo "== 4. Day 6: master data permissions + order effort columns =="
 "$SQLCMD" "${CONN[@]}" -i /scripts/shared/04_day6_master_data.sql
 
+echo "== 5. Day 8: order change tracking (rowversion) =="
+"$SQLCMD" "${CONN[@]}" -i /scripts/shared/05_day8_order_updates.sql
+
 echo "== Database setup complete =="

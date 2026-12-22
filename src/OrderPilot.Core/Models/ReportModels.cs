@@ -12,7 +12,8 @@ public sealed record SalesOrderView(
     int? EntrySeconds,
     int? EntryClicks,
     decimal Total,
-    IReadOnlyList<SalesOrderLineView> Lines);
+    IReadOnlyList<SalesOrderLineView> Lines,
+    DateTime? ModifiedAtUtc = null);              // Day 8: last change, null = never changed
 
 public sealed record SalesOrderLineView(int StockItemId, string StockItemName, int Quantity, decimal UnitPrice, decimal LineTotal);
 

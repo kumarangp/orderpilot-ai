@@ -20,13 +20,15 @@ public sealed record ChatStreamEvent(
     long? Ms = null,
     IReadOnlyList<string>? Tools = null,
     string? Message = null,
-    OrderDraft? Draft = null)
+    OrderDraft? Draft = null,
+    OrderUpdatePreview? Change = null)       // Day 8: a proposed change to a saved order
 {
     public static ChatStreamEvent TextChunk(string text) => new("text", Text: text);
     public static ChatStreamEvent ToolCall(string tool, string args) => new("tool", Tool: tool, Args: args);
     public static ChatStreamEvent Done(long? tokens, long ms, IReadOnlyList<string> tools) => new("done", Tokens: tokens, Ms: ms, Tools: tools);
     public static ChatStreamEvent Error(string message) => new("error", Message: message);
     public static ChatStreamEvent DraftOrder(OrderDraft draft) => new("draft", Draft: draft);
+    public static ChatStreamEvent OrderChange(OrderUpdatePreview change) => new("orderChange", Change: change);
 }
 
 // ---------- AI audit log row (GET /api/chat/audit) ----------

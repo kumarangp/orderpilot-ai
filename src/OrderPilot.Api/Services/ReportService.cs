@@ -42,7 +42,7 @@ public sealed class ReportService(OrderPilotDbContext app, WwiDbContext wwi) : I
             return new SalesOrderView(o.Id, o.CreatedAtUtc, o.CustomerId,
                 customers.GetValueOrDefault(o.CustomerId, $"Customer {o.CustomerId}"),
                 o.CustomerPO, o.RequiredDate, o.Source, o.EntrySeconds, o.EntryClicks,
-                lines.Sum(l => l.LineTotal), lines);
+                lines.Sum(l => l.LineTotal), lines, o.ModifiedAtUtc);
         }).ToList();
 
         return new OrderRegister(views, views.Count, views.Sum(v => v.Total));

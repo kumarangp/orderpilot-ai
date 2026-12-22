@@ -282,6 +282,7 @@ export interface SalesOrderView {
   entryClicks: number | null
   total: number
   lines: SalesOrderLineView[]
+  modifiedAtUtc: string | null   // Day 8
 }
 
 export interface OrderRegister {
@@ -314,4 +315,93 @@ export interface ReorderRow {
   targetStockLevel: number
   quantityPerOuter: number
   suggestedQuantity: number
+}
+
+// ---------- Day 7: AI audit dashboard (match AuditModels.cs) ----------
+export interface AuditEntry {
+  id: number
+  createdAtUtc: string
+  source: string                 // AI provider of the chat (e.g. Gemini) or "MCP"
+  question: string
+  toolsUsed: string | null
+  model: string
+  inputTokens: number | null
+  outputTokens: number | null
+  durationMs: number
+  succeeded: boolean
+  errorMessage: string | null
+}
+
+export interface NameCount {
+  name: string
+  count: number
+}
+
+export interface DailyRequests {
+  date: string
+  succeeded: number
+  failed: number
+}
+
+export interface AuditSummary {
+  days: number
+  requests: number
+  failed: number
+  averageDurationMs: number | null
+  p95DurationMs: number | null
+  inputTokens: number
+  outputTokens: number
+  bySource: NameCount[]
+  toolUsage: NameCount[]
+  daily: DailyRequests[]
+}
+
+// ---------- Day 8: changing a saved order (match OrderEntryModels.cs) ----------
+export interface UpdateOrderRequest {
+  rowVersion: string
+  customerPurchaseOrder: string | null
+  requiredDate: string | null
+  lines: OrderLineRequest[]
+}
+
+export interface EditableOrder {
+  orderId: number
+  customerId: number
+  customerName: string
+  customerPurchaseOrder: string | null
+  requiredDate: string | null
+  source: 'Manual' | 'AI'
+  rowVersion: string
+  createdAtUtc: string
+  modifiedAtUtc: string | null
+  lines: SalesOrderLineView[]
+  total: number
+}
+
+export interface LineChange {
+  stockItemId: number
+  stockItemName: string
+  quantityBefore: number | null
+  quantityAfter: number | null
+  change: 'added' | 'changed' | 'removed' | 'unchanged'
+}
+
+export interface OrderUpdatePreview {
+  orderId: number
+  customerName: string
+  request: UpdateOrderRequest
+  purchaseOrderBefore: string | null
+  requiredDateBefore: string | null
+  totalBefore: number
+  changes: LineChange[]
+  hasChanges: boolean
+  check: OrderCheck
+  canSave: boolean
+  blockReason: string | null
+}
+
+export interface UpdatedOrder {
+  orderId: number
+  total: number
+  rowVersion: string
 }

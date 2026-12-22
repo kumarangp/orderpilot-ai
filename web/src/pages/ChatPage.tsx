@@ -3,6 +3,7 @@ import { useLocation } from 'react-router'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { DraftOrderCard } from '../components/DraftOrderCard'
+import { OrderChangeCard } from '../components/OrderChangeCard'
 import { useChatStream, type ChatMessage } from '../hooks/useChatStream'
 
 const SUGGESTIONS = [
@@ -18,7 +19,7 @@ const SUGGESTIONS = [
 ]
 
 export default function ChatPage() {
-  const { messages, busy, send, stop, clear } = useChatStream()
+  const { messages, busy, send, stop, clear, setOutcome } = useChatStream()
   // The Traditional way page can hand over the same customer email: it arrives as router state.
   const location = useLocation()
   const [input, setInput] = useState(() => (location.state as { prompt?: string } | null)?.prompt ?? '')
@@ -65,7 +66,7 @@ export default function ChatPage() {
             ))}
           </div>
         )}
-        {messages.map((m) => <Bubble key={m.id} m={m} />)}
+        {messages.map((m) => <Bubble key={m.id} m={m} onOutcome={(note) => setOutcome(m.id, note)} />)}
         <div ref={endRef} />
       </section>
 
@@ -89,7 +90,7 @@ export default function ChatPage() {
   )
 }
 
-function Bubble({ m }: { m: ChatMessage }) {
+function Bubble({ m, onOutcome }: { m: ChatMessage; onOutcome: (note: string) => void }) {
   if (m.role === 'user') return <div className="bubble user">{m.content}</div>
 
   return (
@@ -110,7 +111,8 @@ function Bubble({ m }: { m: ChatMessage }) {
       ) : (
         m.status === 'streaming' && <p className="typing"><span /><span /><span /></p>
       )}
-      {m.draft && <DraftOrderCard draft={m.draft} startedAt={m.startedAt} />}
+      {m.draft && <DraftOrderCard draft={m.draft} startedAt={m.startedAt} onOutcome={onOutcome} />}
+      {m.change && <OrderChangeCard change={m.change} onOutcome={onOutcome} />}
       {m.status === 'stopped' && <p className="sub">Stopped.</p>}
       {m.status === 'done' && m.ms !== undefined && (
         <p className="meta">
@@ -124,7 +126,7 @@ function Bubble({ m }: { m: ChatMessage }) {
 // {"period":"last-quarter","top":5}  ->  period: last-quarter, top: 5
 function formatArgs(json: string) {
   try {
-    return Object.entries(JSON.parse(json) as Record<string, unknown>).map(([k, v]) => `${k}: ${v}`).join(', ')
+    return Object.entries(JSON.parse(json) as Record<string, unknown>).map(([k, v]) => `${k}: ${v !== null && typeof v === 'object' ? JSON.stringify(v) : v}`).join(', ')
   } catch {
     return json
   }

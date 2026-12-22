@@ -8,6 +8,7 @@ import SetupPage from './pages/SetupPage'
 const ChatPage = lazy(() => import('./pages/ChatPage'))
 const ExplorerPage = lazy(() => import('./pages/ExplorerPage'))
 const DocumentsPage = lazy(() => import('./pages/DocumentsPage'))
+const AuditPage = lazy(() => import('./pages/AuditPage'))   // Day 7
 
 // Day 6: Traditional way (Master, Transactions, Reports)
 const CustomersPage = lazy(() => import('./pages/manual/CustomersPage'))
@@ -16,6 +17,7 @@ const ItemsPage = lazy(() => import('./pages/manual/ItemsPage'))
 const ItemFormPage = lazy(() => import('./pages/manual/ItemFormPage'))
 const OrderEntryPage = lazy(() => import('./pages/manual/OrderEntryPage'))
 const SalesOrdersPage = lazy(() => import('./pages/manual/SalesOrdersPage'))
+const OrderEditPage = lazy(() => import('./pages/manual/OrderEditPage'))   // Day 8
 // Named exports: lazy() needs a default, so map each one.
 const OrderRegisterPage = lazy(() => import('./pages/manual/ReportPages').then((m) => ({ default: m.OrderRegisterPage })))
 const SalesByCustomerPage = lazy(() => import('./pages/manual/ReportPages').then((m) => ({ default: m.SalesByCustomerPage })))
@@ -31,6 +33,7 @@ export default function App() {
         <NavLink to="/chat">Ask OrderPilot</NavLink>
         <NavLink to="/explorer">Data explorer</NavLink>
         <NavLink to="/documents">Documents</NavLink>
+        <NavLink to="/audit">AI audit</NavLink>
         <NavLink to="/setup">Setup check</NavLink>
       </nav>
       <Suspense fallback={<main><p className="sub">Loading…</p></main>}>
@@ -48,6 +51,7 @@ export default function App() {
             <Route path="items/:id" element={<ItemFormPage />} />
             <Route path="order-entry" element={<OrderEntryPage />} />
             <Route path="orders" element={<SalesOrdersPage />} />
+            <Route path="orders/:id/edit" element={<OrderEditPage />} />
             <Route path="reports/register" element={<OrderRegisterPage />} />
             <Route path="reports/by-customer" element={<SalesByCustomerPage />} />
             <Route path="reports/manual-vs-ai" element={<ManualVsAiPage />} />
@@ -57,6 +61,7 @@ export default function App() {
           <Route path="/chat" element={<ChatPage />} />
           <Route path="/explorer" element={<ExplorerPage />} />
           <Route path="/documents" element={<DocumentsPage />} />
+          <Route path="/audit" element={<AuditPage />} />
           <Route path="/setup" element={<SetupPage />} />
           <Route path="*" element={<main><h1>Page not found</h1></main>} />
         </Routes>

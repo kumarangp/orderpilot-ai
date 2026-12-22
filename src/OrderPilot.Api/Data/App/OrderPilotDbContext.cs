@@ -30,6 +30,7 @@ public sealed class OrderPilotDbContext(DbContextOptions<OrderPilotDbContext> op
             e.Property(x => x.CustomerPO).HasMaxLength(50);
             e.Property(x => x.Source).HasMaxLength(20).IsUnicode(false);
             e.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.SalesOrderId);
+            e.Property(x => x.RowVersion).IsRowVersion();        // Day 8: optimistic concurrency token
         });
         b.Entity<SalesOrderLine>(e =>
         {
@@ -66,6 +67,8 @@ public sealed class SalesOrder
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     public int? EntrySeconds { get; set; }            // Day 6: effort to enter the order (Manual vs AI report)
     public int? EntryClicks { get; set; }
+    public DateTime? ModifiedAtUtc { get; set; }      // Day 8: last change (null = never changed)
+    public byte[] RowVersion { get; set; } = [];      // Day 8: SQL rowversion, changes on every UPDATE
     public List<SalesOrderLine> Lines { get; set; } = [];
 }
 

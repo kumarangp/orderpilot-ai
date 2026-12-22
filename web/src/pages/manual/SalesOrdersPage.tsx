@@ -31,14 +31,14 @@ export default function SalesOrdersPage() {
               {data.data?.orders.map((o) => (
                 <Fragment key={o.orderId}>
                   <tr>
-                    <td><b>#{o.orderId}</b></td>
+                    <td><b>#{o.orderId}</b>{o.modifiedAtUtc && <span className="chip edited" title={`Changed ${localDate(o.modifiedAtUtc)}`}>edited</span>}</td>
                     <td>{localDate(o.createdAtUtc)}</td>
                     <td>{o.customerName}</td>
                     <td>{o.customerPurchaseOrder ?? '—'}</td>
                     <td><span className={`chip ${o.source === 'AI' ? 'ai' : 'manual'}`}>{o.source}</span></td>
                     <td className="num">{usd(o.total)}</td>
                     <td className="muted">{o.entrySeconds == null ? '—' : `${o.entrySeconds} s · ${o.entryClicks} clicks`}</td>
-                    <td className="actions"><button type="button" className="btn sm secondary" aria-expanded={open === o.orderId}
+                    <td className="actions"><Link className="btn sm secondary" to={`/manual/orders/${o.orderId}/edit`}>Edit</Link> <button type="button" className="btn sm secondary" aria-expanded={open === o.orderId}
                       onClick={() => setOpen(open === o.orderId ? null : o.orderId)}>{open === o.orderId ? 'Hide lines' : 'View lines'}</button></td>
                   </tr>
                   {open === o.orderId && (
