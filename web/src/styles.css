@@ -300,3 +300,18 @@ tr.chg-removed td:first-child { text-decoration: line-through; color: var(--mute
 .draft .change-view { margin-top: 6px; }
 .edit-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 16px; align-items: start; }
 @media (max-width: 520px) { .edit-layout { grid-template-columns: 1fr; } }
+
+/* ---------- Day 9: AI evaluation ---------- */
+.kpi-tile b.good { color: #1a7f45; }
+.kpi-tile b.model { font-size: 18px; overflow-wrap: anywhere; }
+.progress { height: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; margin-top: 12px; }
+.progress > div { height: 100%; background: #c43c00; transition: width .4s; }
+.cat-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.cat-row .chip { margin: 0; font-size: 13px; padding: 4px 10px; }
+.pad-box { padding: 16px 18px; margin-top: 16px; }
+.eval-detail { display: grid; gap: 8px; }
+.eval-detail .checks { display: flex; flex-wrap: wrap; gap: 6px; }
+.eval-detail .checks .chip { margin: 0; font-weight: 500; }
+.eval-detail .answer p { margin: 4px 0 0; white-space: pre-wrap; max-height: 260px; overflow: auto; }
+.data td:first-child > .chip { margin: 0; }
+.chip:not(.okc):not(.hold):not(.ai):not(.mcp):not(.manual):not(.chg):not(.edited) { background: var(--bg); color: var(--mute); }

@@ -32,4 +32,7 @@ echo "== 4. Day 6: master data permissions + order effort columns =="
 echo "== 5. Day 8: order change tracking (rowversion) =="
 "$SQLCMD" "${CONN[@]}" -i /scripts/shared/05_day8_order_updates.sql
 
+echo "== 6. Day 9: AI evaluation tables =="
+"$SQLCMD" "${CONN[@]}" -i /scripts/shared/06_day9_evaluation.sql
+
 echo "== Database setup complete =="

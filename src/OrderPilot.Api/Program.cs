@@ -13,6 +13,7 @@ using OrderPilot.Api.Data.App;
 using OrderPilot.Api.Data.Master;
 using OrderPilot.Api.Data.Wwi;
 using OrderPilot.Api.Errors;
+using OrderPilot.Api.Evaluation;
 using OrderPilot.Api.Infrastructure;
 using OrderPilot.Api.Mcp;
 using OrderPilot.Api.Options;
@@ -131,6 +132,11 @@ builder.Services.AddScoped<IAuditService, AuditService>();
 builder.Services.AddMcpServer()
     .WithHttpTransport()                                 // Streamable HTTP (stateless by default in SDK v2)
     .WithToolsFromAssembly();                            // every [McpServerToolType] class in this project
+
+// Day 9: AI evaluation. A run asks the real AI every question in EvalCases and grades the answers.
+builder.Services.AddSingleton<EvalQueue>();                 // SINGLETON: hands run IDs to the worker
+builder.Services.AddHostedService<EvalWorker>();            // runs evaluations in the background
+builder.Services.AddScoped<IEvalService, EvalService>();
 
 // Rate limiting: max 10 chat requests per minute per client IP, so nobody can burn the free AI quota.
 builder.Services.AddRateLimiter(options =>

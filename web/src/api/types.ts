@@ -405,3 +405,46 @@ export interface UpdatedOrder {
   total: number
   rowVersion: string
 }
+
+// ---------- Day 9: AI evaluation (match EvalModels.cs) ----------
+export interface EvalCaseInfo {
+  id: string
+  category: string
+  question: string
+  expectations: string[]
+}
+
+export interface EvalCheck {
+  name: string
+  passed: boolean
+  detail: string
+}
+
+export interface EvalCaseResult {
+  caseId: string
+  category: string
+  question: string
+  passed: boolean
+  checks: EvalCheck[]
+  tools: string[]
+  answer: string
+  tokens: number | null
+  durationMs: number
+  error: string | null
+}
+
+export interface EvalRunSummary {
+  runId: number
+  startedAtUtc: string
+  finishedAtUtc: string | null
+  status: 'Running' | 'Completed' | 'Interrupted'
+  model: string
+  total: number
+  done: number
+  passed: number
+}
+
+export interface EvalRunDetails {
+  run: EvalRunSummary
+  results: EvalCaseResult[]
+}

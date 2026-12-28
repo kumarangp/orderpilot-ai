@@ -9,6 +9,8 @@ public sealed class OrderPilotDbContext(DbContextOptions<OrderPilotDbContext> op
 {
     public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
     public DbSet<SalesOrder> SalesOrders => Set<SalesOrder>();
+    public DbSet<EvalRun> EvalRuns => Set<EvalRun>();                // Day 9
+    public DbSet<EvalResultRow> EvalResults => Set<EvalResultRow>();  // Day 9
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -32,6 +34,24 @@ public sealed class OrderPilotDbContext(DbContextOptions<OrderPilotDbContext> op
             e.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.SalesOrderId);
             e.Property(x => x.RowVersion).IsRowVersion();        // Day 8: optimistic concurrency token
         });
+        // Day 9: AI evaluation runs (ai.EvalRuns + ai.EvalResults)
+        b.Entity<EvalRun>(e =>
+        {
+            e.ToTable("EvalRuns", "ai").HasKey(x => x.Id);
+            e.Property(x => x.Status).HasMaxLength(20).IsUnicode(false);
+            e.Property(x => x.Model).HasMaxLength(100);
+            e.HasMany(x => x.Results).WithOne().HasForeignKey(x => x.RunId);
+        });
+        b.Entity<EvalResultRow>(e =>
+        {
+            e.ToTable("EvalResults", "ai").HasKey(x => x.Id);
+            e.Property(x => x.CaseId).HasMaxLength(50).IsUnicode(false);
+            e.Property(x => x.Category).HasMaxLength(50);
+            e.Property(x => x.Question).HasMaxLength(1000);
+            e.Property(x => x.ToolsUsed).HasMaxLength(1000);
+            e.Property(x => x.Error).HasMaxLength(2000);
+        });
+
         b.Entity<SalesOrderLine>(e =>
         {
             e.ToTable("SalesOrderLines", "app").HasKey(x => x.Id);
@@ -79,4 +99,32 @@ public sealed class SalesOrderLine
     public int StockItemId { get; set; }              // WideWorldImporters Warehouse.StockItems
     public int Quantity { get; set; }
     public decimal UnitPrice { get; set; }
+}
+
+// Day 9: one evaluation run and its per-question results.
+public sealed class EvalRun
+{
+    public int Id { get; set; }
+    public DateTime StartedAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime? FinishedAtUtc { get; set; }
+    public string Status { get; set; } = "Running";
+    public string Model { get; set; } = "";
+    public int Total { get; set; }
+    public List<EvalResultRow> Results { get; set; } = [];
+}
+
+public sealed class EvalResultRow
+{
+    public int Id { get; set; }
+    public int RunId { get; set; }
+    public string CaseId { get; set; } = "";
+    public string Category { get; set; } = "";
+    public string Question { get; set; } = "";
+    public bool Passed { get; set; }
+    public string ChecksJson { get; set; } = "[]";
+    public string? ToolsUsed { get; set; }
+    public string Answer { get; set; } = "";
+    public int? Tokens { get; set; }
+    public int DurationMs { get; set; }
+    public string? Error { get; set; }
 }

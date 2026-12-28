@@ -9,6 +9,7 @@ const ChatPage = lazy(() => import('./pages/ChatPage'))
 const ExplorerPage = lazy(() => import('./pages/ExplorerPage'))
 const DocumentsPage = lazy(() => import('./pages/DocumentsPage'))
 const AuditPage = lazy(() => import('./pages/AuditPage'))   // Day 7
+const EvalPage = lazy(() => import('./pages/EvalPage'))     // Day 9
 
 // Day 6: Traditional way (Master, Transactions, Reports)
 const CustomersPage = lazy(() => import('./pages/manual/CustomersPage'))
@@ -34,6 +35,7 @@ export default function App() {
         <NavLink to="/explorer">Data explorer</NavLink>
         <NavLink to="/documents">Documents</NavLink>
         <NavLink to="/audit">AI audit</NavLink>
+        <NavLink to="/evaluation">AI evaluation</NavLink>
         <NavLink to="/setup">Setup check</NavLink>
       </nav>
       <Suspense fallback={<main><p className="sub">Loading…</p></main>}>
@@ -62,6 +64,7 @@ export default function App() {
           <Route path="/explorer" element={<ExplorerPage />} />
           <Route path="/documents" element={<DocumentsPage />} />
           <Route path="/audit" element={<AuditPage />} />
+          <Route path="/evaluation" element={<EvalPage />} />
           <Route path="/setup" element={<SetupPage />} />
           <Route path="*" element={<main><h1>Page not found</h1></main>} />
         </Routes>
